@@ -16,6 +16,7 @@ interface Person extends MatSelectTableRow {
 }
 
 @Component({
+  standalone: false,
   template: `
     <ngx-mat-select-table [formControl]="control" [dataSource]="source" [multiple]="multiple"
       [matSelectConfigurator]="config" [matSelectSearchConfigurator]="search"
