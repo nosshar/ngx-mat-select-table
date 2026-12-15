@@ -2,6 +2,12 @@
 
 Target `main` for current development. Include the Angular major, browser and a minimal example when filing a bug. For security issues, follow [private reporting guidance](SECURITY.md).
 
+## Merging a pull request
+
+Use a feature branch and open a pull request for changes to `main`, `angular-21` or `angular-22`. Resolve review conversations and keep the branch up to date with its target. If the target changes, update your branch and wait for the `library` check in **Angular checks** to pass again.
+
+Use **Squash and merge**. Authors with merge permission can merge their own pull requests once these requirements are met. A second reviewer's approval is optional.
+
 ## Local checks
 
 Use the Node version in `.nvmrc` and npm version in `package.json` for the selected branch. Run from a clean checkout. Angular 8–20 unit tests need Chrome or Chromium. Set `CHROME_BIN` if the launcher cannot find the executable.
