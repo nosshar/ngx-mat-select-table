@@ -53,6 +53,23 @@
           }
         }
       }
+    },
+    "table": {
+      "root": "src/app/mat-select-table",
+      "sourceRoot": "src/app/mat-select-table",
+      "projectType": "library",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "tsconfig.lib.json",
+            "outputPath": "dist/lib"
+          },
+          "configurations": {
+            "production": {}
+          }
+        }
+      }
     }
   }
 }

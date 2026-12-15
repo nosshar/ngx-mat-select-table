@@ -13,7 +13,8 @@
     "importHelpers": true,
     "forceConsistentCasingInFileNames": true,
     "types": [],
-    "useDefineForClassFields": false
+    "useDefineForClassFields": false,
+    "rootDir": "."
   },
   "angularCompilerOptions": {
     "strictInjectionParameters": true

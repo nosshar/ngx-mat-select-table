@@ -1,6 +1,6 @@
-# Angular 21 verification and security review
+# Angular 22 verification and security review
 
-All remaining findings are moderate and originate in css-what, glob and minimatch in the build toolchain. Only process trusted styles, package inputs and glob patterns. Update the CLI and builder together as compatible parents become available. The node-gyp and pacote overrides select tar 8.1.8 for the build only. Recheck them when updating those parents. The verified consumer did not include the affected toolchain.
+The build and consumer had no reported vulnerabilities. Recheck both before a release.
 
 ## Migration results · 15 December 2026
 
@@ -65,33 +65,12 @@ Use the branch-specific tools in [the version guide](README.md) and follow [the 
 - #10, #21, #24 and #29 proposed partial major upgrades. Each checkpoint instead moves Angular, Material, CDK, the compiler and its builder together. Angular 22 uses the CLI library builder and drops ng-packagr.
 - The browser library uses Angular, Material, CDK and RxJS peers. Consumers must check their actual application lockfiles, configuration and data flows. A clean demo audit cannot rule out vulnerabilities in an application.
 
-## Angular 21 consumer findings
+## Angular 22 consumer findings
 
 No reported packages in this snapshot.
 
-## Angular 21 workspace findings
+## Angular 22 workspace findings
 
 The Windows inventory includes affected parent packages. A dependency name in the last column links a parent to the package causing its finding. Advisory links describe the conditions for the underlying issue.
 
-| Severity | Package | Affected range | Advisory or affected dependency |
-| --- | --- | --- | --- |
-| moderate | `@angular/build` |  | `beasties` |
-| moderate | `@angular/cli` |  | `pacote` |
-| moderate | `@npmcli/package-json` |  | `glob` |
-| moderate | `@npmcli/run-script` |  | `@npmcli/package-json` |
-| moderate | `@sigstore/sign` |  | `make-fetch-happen` |
-| moderate | `@sigstore/tuf` |  | `tuf-js` |
-| moderate | `@tufjs/models` |  | `minimatch` |
-| moderate | `beasties` |  | `css-select`, `css-what` |
-| moderate | `cacache` |  | `glob` |
-| moderate | `css-select` |  | `css-what` |
-| moderate | `css-what` |  | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) |
-| moderate | `glob` |  | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), `minimatch` |
-| moderate | `ignore-walk` |  | `minimatch` |
-| moderate | `make-fetch-happen` |  | `cacache` |
-| moderate | `minimatch` |  | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
-| moderate | `npm-packlist` |  | `ignore-walk` |
-| moderate | `npm-registry-fetch` |  | `make-fetch-happen` |
-| moderate | `pacote` |  | `@npmcli/package-json`, `@npmcli/run-script`, `cacache`, `npm-packlist`, `npm-registry-fetch`, `sigstore` |
-| moderate | `sigstore` |  | `@sigstore/sign`, `@sigstore/tuf` |
-| moderate | `tuf-js` |  | `@tufjs/models`, `make-fetch-happen` |
+No reported packages in this snapshot.

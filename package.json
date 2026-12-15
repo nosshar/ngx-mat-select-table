@@ -1,6 +1,6 @@
 {
   "name": "ngx-mat-select-table-workspace",
-  "version": "21.0.0",
+  "version": "22.0.0",
   "private": true,
   "license": "MIT",
   "packageManager": "npm@11.12.0",
@@ -12,42 +12,33 @@
     "ng": "ng",
     "start": "ng serve demo",
     "build": "ng build demo --configuration production --progress=false",
-    "build-lib": "ng-packagr -p src/app/mat-select-table/ng-package.json -c tsconfig.lib.json",
+    "build-lib": "ng build table --configuration production",
     "test": "ng test demo --watch=false --coverage",
     "lint": "eslint \"src/**/*.ts\"",
     "e2e": "npm --prefix e2e test",
     "verify:package": "node tools/verify-package.cjs"
   },
-  "overrides": {
-    "node-gyp": {
-      "tar": "8.1.8"
-    },
-    "pacote": {
-      "tar": "8.1.8"
-    }
-  },
   "devDependencies": {
-    "@angular-eslint/eslint-plugin": "21.4.0",
-    "@angular/animations": "21.2.27",
-    "@angular/build": "21.2.33",
-    "@angular/cdk": "21.2.14",
-    "@angular/cli": "21.2.33",
-    "@angular/common": "21.2.27",
-    "@angular/compiler": "21.2.27",
-    "@angular/compiler-cli": "21.2.27",
-    "@angular/core": "21.2.27",
-    "@angular/forms": "21.2.27",
-    "@angular/material": "21.2.14",
-    "@angular/platform-browser": "21.2.27",
-    "@angular/platform-browser-dynamic": "21.2.27",
+    "@angular-eslint/eslint-plugin": "22.8.0",
+    "@angular/animations": "22.3.3",
+    "@angular/build": "22.3.1",
+    "@angular/cdk": "22.3.3",
+    "@angular/cli": "22.3.1",
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
+    "@angular/material": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/platform-browser-dynamic": "22.3.3",
     "@typescript-eslint/parser": "8.76.0",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.4",
     "jsdom": "27.4.0",
-    "ng-packagr": "21.2.7",
     "rxjs": "7.8.2",
     "tslib": "2.8.1",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
     "vitest": "4.1.12"
   }
 }
