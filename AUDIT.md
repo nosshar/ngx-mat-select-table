@@ -1,6 +1,6 @@
-# Angular 20 verification and security review
+# Angular 21 verification and security review
 
-This line is an archived migration checkpoint. Its compiler and builders require historical dependency ranges. Mixing incompatible major versions to remove a finding can break the build. Run old toolchains in disposable containers with trusted sources, no credentials and no public development server. Migrate to a maintained line for development and deployment. The consumer scan is clear, but high and critical findings remain in the workspace.
+All remaining findings are moderate and originate in css-what, glob and minimatch in the build toolchain. Only process trusted styles, package inputs and glob patterns. Update the CLI and builder together as compatible parents become available. The node-gyp and pacote overrides select tar 8.1.8 for the build only. Recheck them when updating those parents. The verified consumer did not include the affected toolchain.
 
 ## Migration results · 15 December 2026
 
@@ -65,49 +65,33 @@ Use the branch-specific tools in [the version guide](README.md) and follow [the 
 - #10, #21, #24 and #29 proposed partial major upgrades. Each checkpoint instead moves Angular, Material, CDK, the compiler and its builder together. Angular 22 uses the CLI library builder and drops ng-packagr.
 - The browser library uses Angular, Material, CDK and RxJS peers. Consumers must check their actual application lockfiles, configuration and data flows. A clean demo audit cannot rule out vulnerabilities in an application.
 
-## Angular 20 consumer findings
+## Angular 21 consumer findings
 
 No reported packages in this snapshot.
 
-## Angular 20 workspace findings
+## Angular 21 workspace findings
 
 The Windows inventory includes affected parent packages. A dependency name in the last column links a parent to the package causing its finding. Advisory links describe the conditions for the underlying issue.
 
 | Severity | Package | Affected range | Advisory or affected dependency |
 | --- | --- | --- | --- |
-| critical | `websocket-driver` |  | [GHSA-c4gv-fww2-jp3r](https://github.com/advisories/GHSA-c4gv-fww2-jp3r), [GHSA-v36f-rjg3-3v46](https://github.com/advisories/GHSA-v36f-rjg3-3v46), [GHSA-9g4r-f5gq-qjrr](https://github.com/advisories/GHSA-9g4r-f5gq-qjrr), [GHSA-7487-9gcw-9w8w](https://github.com/advisories/GHSA-7487-9gcw-9w8w), [GHSA-v674-7268-hvqh](https://github.com/advisories/GHSA-v674-7268-hvqh), [GHSA-j7r2-xppq-m353](https://github.com/advisories/GHSA-j7r2-xppq-m353), [GHSA-mxfr-rg9v-vp3c](https://github.com/advisories/GHSA-mxfr-rg9v-vp3c), [GHSA-pgmr-8h6h-x8vv](https://github.com/advisories/GHSA-pgmr-8h6h-x8vv) |
-| high | `@angular/cli` |  | `pacote` |
-| high | `@npmcli/run-script` |  | `@npmcli/package-json`, `node-gyp` |
-| high | `faye-websocket` |  | `websocket-driver` |
-| high | `http-proxy-middleware` |  | [GHSA-vp89-2qrg-8fwc](https://github.com/advisories/GHSA-vp89-2qrg-8fwc), [GHSA-hvp5-3mrg-q5hg](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg) |
-| high | `node-gyp` |  | `tar` |
-| high | `pacote` |  | `@npmcli/package-json`, `@npmcli/run-script`, `cacache`, `npm-packlist`, `npm-registry-fetch`, `sigstore`, `tar` |
-| high | `sockjs` |  | `faye-websocket`, `uuid`, `websocket-driver` |
-| high | `tar` |  | [GHSA-25mm-r35j-6hgm](https://github.com/advisories/GHSA-25mm-r35j-6hgm), [GHSA-mhqm-9wj8-w7r4](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4), [GHSA-jmj2-9c5q-vw73](https://github.com/advisories/GHSA-jmj2-9c5q-vw73), [GHSA-hqgx-p3r3-2cfg](https://github.com/advisories/GHSA-hqgx-p3r3-2cfg), [GHSA-gvrf-jx37-rjv5](https://github.com/advisories/GHSA-gvrf-jx37-rjv5), [GHSA-6wwr-g865-f46r](https://github.com/advisories/GHSA-6wwr-g865-f46r), [GHSA-4pf9-5fpx-xmr6](https://github.com/advisories/GHSA-4pf9-5fpx-xmr6), [GHSA-3wwj-8j6r-q339](https://github.com/advisories/GHSA-3wwj-8j6r-q339), [GHSA-98v3-7xjr-fg83](https://github.com/advisories/GHSA-98v3-7xjr-fg83), [GHSA-wpwg-r92p-fjjh](https://github.com/advisories/GHSA-wpwg-r92p-fjjh), [GHSA-rgjp-p5j7-w36x](https://github.com/advisories/GHSA-rgjp-p5j7-w36x), [GHSA-qv2w-fc3h-pm27](https://github.com/advisories/GHSA-qv2w-fc3h-pm27), [GHSA-p96f-8xj2-g85p](https://github.com/advisories/GHSA-p96f-8xj2-g85p), [GHSA-mpg7-vg3p-wc3m](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m), [GHSA-ffhw-4r4q-5cwv](https://github.com/advisories/GHSA-ffhw-4r4q-5cwv), [GHSA-7c32-79xj-j3jp](https://github.com/advisories/GHSA-7c32-79xj-j3jp), [GHSA-72fp-85cc-g945](https://github.com/advisories/GHSA-72fp-85cc-g945), [GHSA-xm6h-2993-3ch9](https://github.com/advisories/GHSA-xm6h-2993-3ch9), [GHSA-9hmx-4f52-v64x](https://github.com/advisories/GHSA-9hmx-4f52-v64x), [GHSA-9239-v992-p74f](https://github.com/advisories/GHSA-9239-v992-p74f), [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) |
-| moderate | `@angular-devkit/build-angular` |  | `@angular-devkit/build-webpack`, `@angular/build`, `http-proxy-middleware`, `karma`, `terser`, `webpack-dev-server` |
-| moderate | `@angular-devkit/build-webpack` |  | `webpack-dev-server` |
-| moderate | `@angular/build` |  | `@vitejs/plugin-basic-ssl`, `beasties`, `karma`, `vite` |
+| moderate | `@angular/build` |  | `beasties` |
+| moderate | `@angular/cli` |  | `pacote` |
 | moderate | `@npmcli/package-json` |  | `glob` |
+| moderate | `@npmcli/run-script` |  | `@npmcli/package-json` |
 | moderate | `@sigstore/sign` |  | `make-fetch-happen` |
 | moderate | `@sigstore/tuf` |  | `tuf-js` |
 | moderate | `@tufjs/models` |  | `minimatch` |
-| moderate | `@vitejs/plugin-basic-ssl` |  | `vite` |
 | moderate | `beasties` |  | `css-select`, `css-what` |
 | moderate | `cacache` |  | `glob` |
 | moderate | `css-select` |  | `css-what` |
 | moderate | `css-what` |  | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) |
 | moderate | `glob` |  | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), `minimatch` |
 | moderate | `ignore-walk` |  | `minimatch` |
-| moderate | `karma` |  | `glob`, `rimraf` |
-| moderate | `karma-jasmine` |  | `karma` |
 | moderate | `make-fetch-happen` |  | `cacache` |
 | moderate | `minimatch` |  | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
 | moderate | `npm-packlist` |  | `ignore-walk` |
 | moderate | `npm-registry-fetch` |  | `make-fetch-happen` |
-| moderate | `rimraf` |  | `glob` |
+| moderate | `pacote` |  | `@npmcli/package-json`, `@npmcli/run-script`, `cacache`, `npm-packlist`, `npm-registry-fetch`, `sigstore` |
 | moderate | `sigstore` |  | `@sigstore/sign`, `@sigstore/tuf` |
-| moderate | `terser` |  | [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) |
 | moderate | `tuf-js` |  | `@tufjs/models`, `make-fetch-happen` |
-| moderate | `uuid` |  | [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) |
-| moderate | `vite` |  | `terser` |
-| moderate | `webpack-dev-server` |  | `sockjs` |

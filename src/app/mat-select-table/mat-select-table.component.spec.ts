@@ -1,5 +1,5 @@
 import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
-import {Component, ViewChild} from '@angular/core';
+import {ChangeDetectionStrategy, Component, ViewChild} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
 import {Sort} from '@angular/material/sort';
@@ -16,7 +16,9 @@ interface Person extends MatSelectTableRow {
 }
 
 @Component({
-  standalone: false,
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.Default,
+  imports: [ReactiveFormsModule, NgxMatSelectTableModule],
   template: `
     <ngx-mat-select-table [formControl]="control" [dataSource]="source" [multiple]="multiple"
       [matSelectConfigurator]="config" [matSelectSearchConfigurator]="search"
@@ -68,8 +70,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [HostComponent],
-      imports: [ReactiveFormsModule, NoopAnimationsModule, NgxMatSelectTableModule]
+      imports: [HostComponent, NoopAnimationsModule]
     }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
@@ -102,6 +103,12 @@ describe('MatSelectTableComponent in a reactive form', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  function updateHost(changes: Partial<HostComponent>): void {
+    Object.assign(host, changes);
+    // Direct writes to the test host do not schedule a zoneless change detection pass.
+    fixture.changeDetectorRef.markForCheck();
   }
 
   function typeIn(selector: string, text: string): void {
@@ -205,7 +212,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
     const people = host.source.data;
     host.source = {columns: host.source.columns, data: []};
     await render(2);
-    host.source = {columns: host.source.columns, data: people};
+    updateHost({source: {columns: host.source.columns, data: people}});
     await settle();
     expect(await table.triggerText()).toContain('Ben');
     expect(people.push).toBe(Array.prototype.push);
@@ -221,7 +228,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
     host.labelSort = {active: 'name', direction: 'asc'};
     await render([2, 1]);
     expect(await table.triggerText()).toContain('Ada, Ben');
-    host.labelFn = rows => '<strong>' + rows.length + '</strong>';
+    updateHost({labelFn: rows => '<strong>' + rows.length + '</strong>'});
     await settle();
     expect(trigger.textContent).toContain('<strong>2</strong>');
     expect(trigger.querySelector('strong')).toBeNull();
@@ -298,7 +305,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
     await table.close();
     await table.open();
     expect(await table.rowIds()).toEqual(['1', '0']);
-    host.source = {columns: host.source.columns.slice(0, 1), data: host.source.data};
+    updateHost({source: {columns: host.source.columns.slice(0, 1), data: host.source.data}});
     await waitForRows(3);
     expect(panel().querySelector('.nmst-filter[data-column="name"]')).toBeNull();
   });
@@ -424,7 +431,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
     await table.open();
     expect(await table.rowIds()).toEqual([]);
     expect(document.activeElement).toBe(panel());
-    host.config = {disabled: true};
+    updateHost({config: {disabled: true}});
     await settle();
     expect(trigger.disabled).toBe(true);
     expect(await table.isOpen()).toBe(false);
@@ -442,7 +449,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
     host.table.filterFormControl('city').setValue(['Rome', 'Oslo']);
     await waitForRows(3);
     expect(await table.rowIds()).toEqual(['2', '0', '4']);
-    host.source = {columns: host.source.columns.slice(0, 3), data: host.source.data.slice(0, 3)};
+    updateHost({source: {columns: host.source.columns.slice(0, 3), data: host.source.data.slice(0, 3)}});
     await waitForRows(2);
     expect(await table.rowIds()).toEqual(['2', '0']);
   });
@@ -450,8 +457,7 @@ describe('MatSelectTableComponent in a reactive form', () => {
   it('supports changing modes without sending output during an input update', async () => {
     host.multiple = true;
     await render([2, 1]);
-    host.multiple = false;
-    host.nullLabel = 'None';
+    updateHost({multiple: false, nullLabel: 'None'});
     await settle();
     expect(await table.triggerText()).toContain('Ben');
     await table.open();
