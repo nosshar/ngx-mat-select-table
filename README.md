@@ -1,4 +1,4 @@
-# ngx-mat-select-table for Angular 12
+# ngx-mat-select-table for Angular 13
 
 Select one or more records from a sortable, searchable Angular Material table. Your form stores row IDs. Filtering the table keeps earlier selections, including rows that are temporarily hidden.
 
@@ -6,7 +6,7 @@ Select one or more records from a sortable, searchable Angular Material table. Y
 
 Use the library major matching your application's Angular, Material and CDK major. The project distributes these versions as locally built archives. They have no npm registry release.
 
-1. Check out `angular-12` or its `v12.0.0` tag. Use the Node version in `.nvmrc` and the npm version in `package.json`.
+1. Check out `angular-13` or its `v13.0.0` tag. Use the Node version in `.nvmrc` and the npm version in `package.json`.
 2. In the library checkout, build and verify the package.
 
 ```sh
@@ -15,10 +15,10 @@ npm run build-lib
 npm run verify:package
 ```
 
-3. Copy `artifacts/ngx-mat-select-table-12.0.0.tgz` to the application's `vendor/` folder. Run this command from the application root.
+3. Copy `artifacts/ngx-mat-select-table-13.0.0.tgz` to the application's `vendor/` folder. Run this command from the application root.
 
 ```sh
-npm install --ignore-scripts ./vendor/ngx-mat-select-table-12.0.0.tgz
+npm install --ignore-scripts ./vendor/ngx-mat-select-table-13.0.0.tgz
 ```
 
 Keep the archive available to CI alongside the application lockfile. Check [the library manifest](src/app/mat-select-table/package.json) for peer ranges. Include a global Angular Material theme in your app.
