@@ -7,5 +7,5 @@
 }
 
 ::ng-deep .mat-select-panel.custom-panel-width-600 {
-  min-width: 600px !important;
+  width: 600px; max-width: 90vw !important;
 }

@@ -1,130 +1,70 @@
-# NgxMatSelectTable
-[https://github.com/nosshar/ngx-mat-select-table](https://github.com/nosshar/ngx-mat-select-table)
+# ngx-mat-select-table for Angular 8
 
-## What does it do?
-Material Select Table component based on Angular Material ([Angular Material](https://material.angular.io)) library.
-Uses [MatSelect](https://material.angular.io/components/select/overview), [MatTable](https://material.angular.io/components/table/overview), [NgxMatSelectSearch](https://github.com/bithost-gmbh/ngx-mat-select-search).
+This branch preserves the original Angular Material select with an embedded table and `ngx-mat-select-search`. Use it to reproduce an existing application or start a migration. Angular 8 is past end of life. This checkpoint receives no ongoing security fixes. For maintained versions, see [main](https://github.com/nosshar/ngx-mat-select-table/tree/main).
 
-## Try it
-Demo available [https://angular-7u6xkn.stackblitz.io](https://stackblitz.com/edit/angular-7u6xkn)
+## Existing Git installations
 
-## How to use it?
-Install `ngx-mat-select-table` in your project (from GIT):
-```
-npm install nosshar/ngx-mat-select-table#master
+`master` retains the legacy Git package layout. `angular-8` is the corresponding version branch. You can pin `#v8.0.0` in place of `#master` for reproducible installs.
+
+```sh
+npm install --ignore-scripts "nosshar/ngx-mat-select-table#master" ngx-mat-select-search@2.2.0
 ```
 
-Import the `NgxMatSelectTableModule` in your `app.module.ts`:
-```typescript
-import { MatFormFieldModule, MatSelectModule } from '@angular/material';
-import { NgxMatSelectTableModule } from 'ngx-mat-select-table/dist-lib';
+Use Angular 8, Material and CDK 8, and RxJS 6.6.7. Include a Material theme, import `BrowserAnimationsModule` in your app, and add `ReactiveFormsModule` and `NgxMatSelectTableModule` to the imports of the module declaring the form.
 
-@NgModule({
-  imports: [
-    ReactiveFormsModule,
-    BrowserAnimationsModule,
-    MatFormFieldModule,
-    NgxMatSelectTableModule
-  ],
-})
-export class AppModule {}
+```ts
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import {
+  MatSelectTableDataSource, MatSelectTableRow, NgxMatSelectTableModule
+} from 'ngx-mat-select-table/dist-lib';
+
+interface City extends MatSelectTableRow {
+  name: string;
+}
+
+export class CityPickerComponent {
+  readonly ids = new FormControl([3]);
+  readonly label = '${name}';
+  readonly cities: MatSelectTableDataSource<City> = {
+    columns: [
+      { key: 'id', name: 'ID', sortable: false, filter: { type: 'number' } },
+      { key: 'name', name: 'City', sortable: true,
+        filter: { type: 'string', comparator: 'containsIgnoreCase' } }
+    ],
+    data: [{ id: 3, name: 'Tbilisi' }, { id: 5, name: 'Prague' }]
+  };
+}
 ```
 
-Use the `ngx-mat-select-table`:
+Use the fields above in your component and bind them in its template.
+
 ```html
-<div style="width: 300px">
-  <ngx-mat-select-table *ngIf="redrawSubject$.value"
-                        [formControl]="control"
-                        [matSelectConfigurator]="{
-                          placeholder: 'Select something',
-                          panelClass: 'custom-panel-width-600'
-                        }"
-                        [matSelectSearchConfigurator]="{
-                          placeholderLabel: 'Overall Search',
-                          type: 'text',
-                          noEntriesFoundLabel: 'No entries found',
-                          searching: false,
-                          disableInitialFocus: false,
-                          preventHomeEndKeyPropagation: true,
-                          disableScrollToActiveOnOptionsChanged: true,
-                          clearIcon: 'close'
-                        }"
-                        [multiple]="multipleValue"
-                        [overallSearchEnabled]="overallSearchEnabled.value"
-                        [overallSearchVisible]="overallSearchVisible.value"
-                        [customTriggerLabelTemplate]="customTriggerLabelTemplate.value"
-                        [resetSortOnOpen]="resetSortOnOpen.value"
-                        [resetFiltersOnOpen]="resetFiltersOnOpen.value"
-                        [dataSource]="dataSource"></ngx-mat-select-table>
-</div>
-```
-See the example in [https://github.com/nosshar/ngx-mat-select-table/blob/master/src/app/app.component.html](https://github.com/nosshar/ngx-mat-select-table/blob/master/src/app/app.component.html)
-and [https://github.com/nosshar/ngx-mat-select-table/blob/master/src/app/app.component.ts](https://github.com/nosshar/ngx-mat-select-table/blob/master/src/app/app.component.ts).
-
-### Inputs
-
-```typescript
-  /** Data Source for the table */
-  @Input() dataSource: MatSelectTableDataSource<MatSelectTableRow>;
-
-  /**
-   * Multiple/Single mode for {@see MatSelect#multiple} to initialize.
-   * NB: switching between modes in runtime is not supported by {@see MatSelect}
-   */
-  @Input() multiple: boolean;
-
-  /** Whether or not overall search mode enabled. See {@see NgxMatSelectTableComponent} */
-  @Input() overallSearchEnabled: boolean;
-
-  /** Default is true */
-  @Input() overallSearchVisible: boolean;
-
-  /** Whether or not should {@see NgxMatSelectTableComponent} be visible on open. Default is true */
-  @Input() resetSortOnOpen: boolean;
-
-  /** Whether or not previous search should be cleared on open. Default is true */
-  @Input() resetFiltersOnOpen: boolean;
-
-  /**
-   * Function to customize the default label
-   */
-  @Input() customTriggerLabelFn: (value: MatSelectTableRow[]) => string;
-
-  /**
-   * Template to customize the default trigger label. Has lesser priority than {@see NgxMatSelectTableComponent#customTriggerLabelFn}.
-   * Substitution is case sensitive.
-   * Example: ${name} ${id} - ${address}
-   */
-  @Input() customTriggerLabelTemplate: string;
-
-  /**
-   * {@see MatSelect} proxy inputs configurator
-   * {@see MatSelect#multiple} gets value from {@see NgxMatSelectTableComponent#multiple}
-   */
-  @Input() matSelectConfigurator: { [key: string]: any };
-
-  /**
-   * {@see MatSelectSearchComponent} proxy inputs configurator
-   * {@see MatSelectSearchComponent#clearSearchInput} gets value from {@see NgxMatSelectTableComponent#resetFiltersOnOpen}
-   * {@see MatSelectSearchComponent} {@see ControlValueAccessor} gets value from {@see NgxMatSelectTableComponent#overallFilterControl}
-   */
-  @Input() matSelectSearchConfigurator: { [key: string]: any };
+<ngx-mat-select-table [formControl]="ids" [dataSource]="cities"
+  [multiple]="true" [overallSearchEnabled]="true" [overallSearchVisible]="false"
+  [customTriggerLabelTemplate]="label"
+  [matSelectConfigurator]="{ placeholder: 'Cities' }"
+  [matSelectSearchConfigurator]="{ placeholderLabel: 'Find a city' }">
+</ngx-mat-select-table>
 ```
 
-Configuration object matSelectConfigurator proxied to MatSelect.
-Configuration object matSelectSearchConfigurator proxied to NgxMatSelectSearch.
+## Legacy behavior and limits
 
-### Compatibility
+- Use unique string or numeric IDs. Multiple selection writes arrays. Single selection writes one ID or `null`. Set `labelForNullValue` to offer a clear row in single mode.
+- Recreate the component when changing `multiple`. Reset the form value to match the new mode. The [demo](src/app/app.component.ts) shows how.
+- Use `string` or `number` for header filters. Number inputs accept digits only. Set the string comparator explicitly when case matters.
+- `resetFiltersOnOpen` and `resetSortOnOpen` default to `true`. Listen for `(close)` to detect dismissal and use `valueChanges` for the selected IDs.
+- The legacy control depends on Material 8 option handling, focus management and panel styles. Keep Material and CDK on this major. See the [migration guide](MIGRATION.md) before upgrading.
 
-* `@angular/core`: not tested,
-* `@angular/material`: not tested,
-* `rxjs`: not tested
+## Build an archive
 
-### API
-The `MatSelectSearchComponent` implements the [ControlValueAccessor](https://angular.io/api/forms/ControlValueAccessor) interface.
+Use an isolated environment with Node 10.24.1 and npm 6.14.18. Keep the old development server private.
 
-#### Inputs
-TBD
+```sh
+npm ci --ignore-scripts
+npm run build-lib
+npm run verify:package
+```
 
-## Known Problems / Solutions
-* IE 11/Edge MatTable sticky headers styles are broken.
+The verifier compiles two temporary applications. The Git layout uses `ngx-mat-select-table/dist-lib`. The library archive `artifacts/ngx-mat-select-table-8.0.0.tgz` uses the root import `ngx-mat-select-table`. Match the import to the installed package.
+
+[Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Dependency audit](AUDIT.md) · [MIT license](LICENSE)

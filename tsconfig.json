@@ -1,22 +1,23 @@
 {
-  "compileOnSave": false,
   "compilerOptions": {
-    "downlevelIteration": true,
-    "module": "esnext",
-    "outDir": "./dist/out-tsc",
-    "sourceMap": true,
-    "declaration": false,
-    "moduleResolution": "node",
-    "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
-    "forceConsistentCasingInFileNames": true,
     "target": "es2015",
-    "typeRoots": [
-      "node_modules/@types"
-    ],
+    "module": "esnext",
+    "moduleResolution": "node",
     "lib": [
-      "es2017",
+      "es2018",
       "dom"
-    ]
+    ],
+    "sourceMap": true,
+    "experimentalDecorators": true,
+    "skipLibCheck": true,
+    "importHelpers": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [],
+    "baseUrl": ".",
+    "emitDecoratorMetadata": true,
+    "downlevelIteration": true
+  },
+  "angularCompilerOptions": {
+    "strictInjectionParameters": true
   }
 }

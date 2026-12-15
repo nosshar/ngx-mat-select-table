@@ -1,0 +1,64 @@
+name: Angular checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main, angular-21, angular-22]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: angular-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NG_CLI_ANALYTICS: 'false'
+      NG_BUILD_MAX_WORKERS: '2'
+      NGCC_MAX_WORKERS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install the branch toolchain
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")" --ignore-scripts --no-audit
+          npm ci --ignore-scripts --no-audit
+      - run: npm run lint
+      - run: npm test
+      - run: node tools/check-coverage.cjs
+      - run: npm run build
+      - run: npm run build-lib
+      - run: npm run verify:package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - name: Test the production demo
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npx --no-install playwright install --with-deps chromium
+          npm test
+      - name: Audit workspace, test runner and isolated consumer
+        run: node tools/audit.cjs
+      - name: Save reports and packages
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: select-table-${{ github.sha }}
+          retention-days: 14
+          path: |
+            coverage/
+            artifacts/*.tgz
+            artifacts/audit-*.json
+            e2e/test-results/

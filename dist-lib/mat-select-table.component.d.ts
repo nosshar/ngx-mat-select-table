@@ -1,10 +1,10 @@
-import { AfterViewInit, ChangeDetectorRef, EventEmitter, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, DoCheck, EventEmitter, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { ControlValueAccessor, FormControl } from '@angular/forms';
 import { Sort } from '@angular/material/sort';
 import { MatSelectTableDataSource } from './MatSelectTableDataSource';
 import { MatSelectTableRow } from './MatSelectTableRow';
 import { MatSelectTableColumn } from './MatSelectTableColumn';
-export declare class MatSelectTableComponent implements ControlValueAccessor, OnInit, AfterViewInit, OnDestroy, OnChanges {
+export declare class MatSelectTableComponent implements ControlValueAccessor, OnInit, AfterViewInit, OnDestroy, OnChanges, DoCheck {
     private cd;
     /** Data Source for the table */
     dataSource: MatSelectTableDataSource<MatSelectTableRow>;
@@ -64,7 +64,6 @@ export declare class MatSelectTableComponent implements ControlValueAccessor, On
     private matSelect;
     private matSelectSearch;
     private sort;
-    private table;
     private tableRef;
     private matOptions;
     tableDataSource: MatSelectTableRow[];
@@ -79,7 +78,7 @@ export declare class MatSelectTableComponent implements ControlValueAccessor, On
     overallFilterControl: FormControl;
     private filterControls;
     private completeValueList;
-    private controlValueAccessorKeys;
+    private previousRows;
     /** Subject that emits when the component has been destroyed. */
     private _onDestroy;
     private _onSelectOpen;
@@ -87,6 +86,8 @@ export declare class MatSelectTableComponent implements ControlValueAccessor, On
     constructor(cd: ChangeDetectorRef);
     ngOnInit(): void;
     ngAfterViewInit(): void;
+    private readonly rows;
+    ngDoCheck(): void;
     ngOnDestroy(): void;
     registerOnChange(fn: (value: any) => void): void;
     registerOnTouched(fn: () => {}): void;
@@ -98,10 +99,10 @@ export declare class MatSelectTableComponent implements ControlValueAccessor, On
     simpleTriggerLabelFn(value: MatSelectTableRow[]): string;
     toggleOverallSearch(): void;
     private updateCompleteRowList;
+    private resolveSelection;
     private proxyMatSelectSearchConfiguration;
     private applyColumnLevelFilters;
     private applyOverallFilter;
-    private applyProxyToArray;
     private resetFilters;
     /**
      * Taken from {@see MatTableDataSource#sortingDataAccessor}
@@ -112,5 +113,4 @@ export declare class MatSelectTableComponent implements ControlValueAccessor, On
     private sortingDataAccessor;
     private sortData;
     addNullRow(): boolean;
-    private checkAndResetSelection;
 }

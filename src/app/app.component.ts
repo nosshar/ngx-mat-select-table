@@ -110,7 +110,7 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.control.valueChanges.subscribe((v) => console.info(v)); // ToDo: temp
+    
   }
 
   ngOnDestroy(): void {

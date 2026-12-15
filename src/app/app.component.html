@@ -1,4 +1,4 @@
-<mat-checkbox [formControl]="multiple">Multiple</mat-checkbox>
+<mat-checkbox data-testid="multiple" [formControl]="multiple">Multiple</mat-checkbox>
 <mat-checkbox [formControl]="overallSearchEnabled">Enable Overall Search</mat-checkbox>
 <mat-checkbox [formControl]="overallSearchVisible">Overall Search Visible On Open</mat-checkbox>
 <mat-checkbox [formControl]="resetSortOnOpen">Reset Sort On Open</mat-checkbox>
@@ -6,7 +6,7 @@
 <mat-form-field>
   <input matInput
          [formControl]="additionalRowsControl"
-         type="number"
+         type="number" data-testid="rows"
          placeholder="Generate additional rows"/>
 </mat-form-field>
 <mat-form-field>
@@ -60,5 +60,6 @@
                         [resetFiltersOnOpen]="resetFiltersOnOpen.value"
                         [dataSource]="dataSource"></ngx-mat-select-table>
 </div>
+<output data-testid="selection">{{control.value | json}}</output>
 <div>* Name field sorting in startsWithIgnoreCase mode</div>
 <div>* Address field sorting in containsIgnoreCase mode</div>

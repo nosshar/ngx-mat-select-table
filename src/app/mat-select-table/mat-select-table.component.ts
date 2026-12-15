@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DoCheck,
   ElementRef,
   EventEmitter,
   forwardRef,
@@ -17,21 +18,32 @@ import {
   ViewChildren
 } from '@angular/core';
 import {ControlValueAccessor, FormControl, FormGroup, NG_VALUE_ACCESSOR} from '@angular/forms';
-import {merge, Subject} from 'rxjs';
+import {merge, Subject, timer} from 'rxjs';
 import { MatOption } from '@angular/material/core';
 import { MatSelect } from '@angular/material/select';
 import { MatSort, Sort, SortDirection } from '@angular/material/sort';
-import { MatTable, MatTableDataSource } from '@angular/material/table';
-import {isArray, isNullOrUndefined, isNumber, isString} from 'util';
 import {MatSelectTableDataSource} from './MatSelectTableDataSource';
 import {MatSelectTableRow} from './MatSelectTableRow';
 import {_isNumberValue} from '@angular/cdk/coercion';
-import {debounceTime, take, takeUntil} from 'rxjs/operators';
+import {debounceTime, startWith, take, takeUntil} from 'rxjs/operators';
 import {MatSelectTableColumn} from './MatSelectTableColumn';
 import {MatSelectTableFilter} from './MatSelectTableFilter';
 import {MatSelectSearchComponent} from 'ngx-mat-select-search';
 
 const MAX_SAFE_INTEGER = 9007199254740991;
+
+// Limit the configurators to public inputs. Form and selection state, panelClass
+// and clearSearchInput are managed by the wrapper.
+const SELECT_INPUTS = [
+  'placeholder', 'required', 'disableOptionCentering', 'compareWith', 'ariaLabel', 'ariaLabelledby',
+  'errorStateMatcher', 'typeaheadDebounceInterval', 'sortComparator', 'id', 'disableRipple', 'disabled'
+];
+const SEARCH_INPUTS = [
+  'placeholderLabel', 'type', 'noEntriesFoundLabel', 'indexAndLengthScreenReaderText', 'searching',
+  'disableInitialFocus', 'preventHomeEndKeyPropagation', 'disableScrollToActiveOnOptionsChanged', 'ariaLabel',
+  'showToggleAllCheckbox', 'toggleAllCheckboxChecked', 'toggleAllCheckboxIndeterminate',
+  'toggleAllCheckboxTooltipMessage', 'toogleAllCheckboxTooltipPosition'
+];
 
 @Component({
   selector: 'ngx-mat-select-table',
@@ -47,7 +59,7 @@ const MAX_SAFE_INTEGER = 9007199254740991;
     }
   ]
 })
-export class MatSelectTableComponent implements ControlValueAccessor, OnInit, AfterViewInit, OnDestroy, OnChanges {
+export class MatSelectTableComponent implements ControlValueAccessor, OnInit, AfterViewInit, OnDestroy, OnChanges, DoCheck {
 
   /** Data Source for the table */
   @Input() dataSource: MatSelectTableDataSource<MatSelectTableRow>;
@@ -107,7 +119,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
    * Apply default sorting
    */
   @Input() defaultSort: Sort;
-  
+
   /**
    * Action for 'All' option.
    */
@@ -121,21 +133,19 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
 
   @ViewChild(MatSort, { static: true }) private sort: MatSort;
 
-  @ViewChild(MatTable, { static: true }) private table: MatTable<MatSelectTableRow>;
-
   @ViewChild('table', { read: ElementRef, static: true }) private tableRef: ElementRef;
 
   @ViewChildren(MatOption) private matOptions: QueryList<MatOption>;
 
-  tableDataSource: MatSelectTableRow[];
+  tableDataSource: MatSelectTableRow[] = [];
 
-  tableColumns: string[];
+  tableColumns: string[] = [];
 
   tableColumnsMap: Map<string, MatSelectTableColumn>;
 
   tableActiveRow: number;
 
-  filteredOutRows: { [key: string]: MatSelectTableRow };
+  filteredOutRows: { [key: string]: MatSelectTableRow } = Object.create(null);
 
   completeRowList: MatSelectTableRow[] = [];
 
@@ -145,16 +155,8 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
 
   private filterControls: FormGroup;
 
-  private completeValueList: any[] = [];
-
-  private controlValueAccessorKeys: string[] = [
-    'formControl',
-    'formControlName',
-    'formGroup',
-    'formGroupName',
-    'formArray',
-    'formArrayName'
-  ];
+  private completeValueList: Array<string | number> = [];
+  private previousRows: MatSelectTableRow[] = [];
 
   /** Subject that emits when the component has been destroyed. */
   private _onDestroy = new Subject<void>();
@@ -174,10 +176,12 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
     this.matSelect.openedChange
       .pipe(takeUntil(this._onDestroy))
       .subscribe(opened => {
-        if (this.resetFiltersOnOpen !== false || !this.matOptions.length) {
+        // Material emits openedChange after its animation. A user can already be
+        // typing by then, so clear the previous search when the panel closes.
+        if (!opened && (this.resetFiltersOnOpen !== false || !this.matOptions.length)) {
           this.resetFilters();
         }
-        this.overallSearchVisibleState = this.overallSearchVisible;
+        this.overallSearchVisibleState = this.overallSearchVisible !== false;
         if (this.resetSortOnOpen !== false) {
           this.sort.sort({id: '', start: 'asc', disableClear: false});
         }
@@ -188,73 +192,36 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
         if (this.overallSearchEnabled) {
           this.proxyMatSelectSearchConfiguration(this.matSelectSearchConfigurator);
         }
-        // ToDo: get rid of this workaround (updates header row [otherwise sort mechanism produces glitches])
-        (this.table as any)._headerRowDefChanged = true;
-        // Disable sort buttons to prevent sorting change on SPACE key pressed in filter field
-        setTimeout(() => [].forEach.call(
-          this.tableRef.nativeElement.querySelectorAll('button.mat-sort-header-button'),
-          (e) => e.disabled = true)
-        );
+        // Measure the actual header instead of depending on MatTable's internal row outlets.
+        const panel: HTMLElement = this.matSelect.panel.nativeElement;
+        const height = panel.getBoundingClientRect().height;
+        const header: HTMLElement = this.tableRef.nativeElement.querySelector('tr[mat-header-row]');
+        panel.style.maxHeight = `${height + header.getBoundingClientRect().height}px`;
 
-        // Patch the height of the panel to include the height of the header and footer
-        const panelElement: HTMLDivElement = this.matSelect.panel.nativeElement;
-        const panelHeight = panelElement.getBoundingClientRect().height;
-        let tableAdditionalHeight = 0;
-        this.table
-          ._getRenderedRows(this.table._headerRowOutlet)
-          .concat(this.table._getRenderedRows(this.table._footerRowOutlet))
-          .forEach(row => tableAdditionalHeight += row.getBoundingClientRect().height);
-        if (!isNaN(panelHeight)) {
-          panelElement.style.maxHeight = `${panelHeight + tableAdditionalHeight}px`;
-        }
-
-        if (!this.matSelectSearchConfigurator.disableScrollToActiveOnOptionsChanged
-          && !isNullOrUndefined(this.matSelect._keyManager) && this.completeRowList.length > 0) {
-          this._onSelectOpen.pipe(takeUntil(this._onDestroy), debounceTime(1), take(1)).subscribe(() => {
-            const firstValue = `${this.completeRowList[0].id}`;
-            for (let i = 0; i < this.tableDataSource.length; i++) {
-              if (`${this.tableDataSource[i].id}` === firstValue) {
-                this.matSelect._keyManager.setActiveItem(i);
-                try {
-                  this.cd.detectChanges();
-                } catch (ignored) {
-                }
-                break;
-              }
+        const config = this.matSelectSearchConfigurator || {};
+        if (!config.disableScrollToActiveOnOptionsChanged && this.completeRowList.length) {
+          const firstValue = this.completeRowList[0].id;
+          this._onSelectOpen.pipe(debounceTime(1), take(1), takeUntil(this._onDestroy)).subscribe(() => {
+            const index = this.tableDataSource.findIndex(row => row.id === firstValue);
+            if (index >= 0) {
+              this.matSelect._keyManager.setActiveItem(index);
+              this.cd.detectChanges();
             }
           });
         }
       });
-	  
-	  this.matSelect.valueChange	
-      .pipe(takeUntil(this._onDestroy))	
-      .subscribe((value) => {	
-        if (!this.multiple) {	
-          return;	
-        }	
-        if (isArray(value) && value.length > 1 && value.some(v => v === '')) {	
-          this.writeValue(value.filter(v => v !== ''));	
-          try {	
-            this.cd.detectChanges();	
-          } catch (ignored) {	
-          }	
-        }	
-        if (isArray(value) && value.length === 0) {	
-          this.checkAndResetSelection();	
-        }	
-      });
   }
 
   ngAfterViewInit(): void {
-    merge(...[
+    merge(
       this._onOptionsChange,
       this.sort.sortChange,
       this.filterControls.valueChanges,
       this.overallFilterControl.valueChanges
-    ])
-      .pipe(takeUntil(this._onDestroy), debounceTime(100))
+    )
+      .pipe(startWith(null), debounceTime(100), takeUntil(this._onDestroy))
       .subscribe(() => {
-        const dataClone: MatSelectTableRow[] = [...((this.dataSource || {data: []}).data || [])];
+        const dataClone = this.rows.slice();
         if (this.addNullRow()) {
           dataClone.unshift(this.nullRow);
         }
@@ -267,7 +234,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
         }
 
         // Inherit default sorting options if sort not specified
-        if (!this.sort.active && !isNullOrUndefined(this.defaultSort) && this.defaultSort.active) {
+        if (!this.sort.active && this.defaultSort != null && this.defaultSort.active) {
           this.sort.active = this.defaultSort.active;
           this.sort.direction = this.defaultSort.direction;
         }
@@ -276,10 +243,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
         this.tableDataSource = !this.sort.active ?
           dataClone : this.sortData(dataClone, this.sort.active, this.sort.direction);
 
-        try {
-          this.cd.detectChanges();
-        } catch (ignored) {
-        }
+        this.cd.detectChanges();
 
         this._onSelectOpen.next();
       });
@@ -287,22 +251,29 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
     // Manually sort data for this.matSelect.options (QueryList<MatOption>) and notify matSelect.options of changes
     // It's important to keep this.matSelect.options order synchronized with data in the table
     //     because this.matSelect.options (QueryList<MatOption>) doesn't update it's state after table data is changed
-    this.matOptions.changes.subscribe(() => {
-      const options: { [key: string]: MatOption } = {};
-      this.matOptions.toArray()
-        .filter(option => !isNullOrUndefined(option))
-        .forEach(option => options[`${option.value}`] = option);
-      this.matSelect.options.reset(this.tableDataSource
-        .filter(row => !isNullOrUndefined(options[`${row.id}`]))
-        .map(row => options[`${row.id}`]));
+    this.matOptions.changes.pipe(takeUntil(this._onDestroy)).subscribe(() => {
+      const options = new Map(this.matOptions.map(option => [option.value, option] as [string | number, MatOption]));
+      this.matSelect.options.reset(this.tableDataSource.map(row => options.get(row.id)).filter(Boolean));
       this.matSelect.options.notifyOnChanges();
     });
 
-    if (!isNullOrUndefined(this.matSelect._keyManager)) {
-      // Subscribe on KeyManager changes to highlight the table rows accordingly
-      this.matSelect._keyManager.change
-        .pipe(takeUntil(this._onDestroy))
-        .subscribe(activeRow => this.tableActiveRow = activeRow);
+    this.matSelect._keyManager.change
+      .pipe(takeUntil(this._onDestroy))
+      .subscribe(activeRow => this.tableActiveRow = activeRow);
+  }
+
+  private get rows(): MatSelectTableRow[] {
+    return this.dataSource && this.dataSource.data || [];
+  }
+
+  // The demo and existing clients edit the input array in place. Observe those edits
+  // without overwriting the caller's array methods or retaining the component there.
+  ngDoCheck(): void {
+    const rows = this.rows;
+    if (rows.length !== this.previousRows.length || rows.some((row, i) => row !== this.previousRows[i])) {
+      this.previousRows = rows.slice();
+      this.resolveSelection();
+      this._onOptionsChange.next();
     }
   }
 
@@ -313,32 +284,30 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
   }
 
   registerOnChange(fn: (value: any) => void): void {
-    const proxyFn: (value: any) => void = (value: any) => {
-      // ToDo: refactor - comparison mechanism isn't optimized. filteredOutRows is a map but completeValueList is an array
-      if (this.multiple === true) {
-        for (let i = this.completeValueList.length - 1; i >= 0; i--) {
-          if (this.filteredOutRows[`${this.completeValueList[i]}`] === undefined && value.indexOf(this.completeValueList[i]) === -1) {
-            this.completeValueList.splice(i, 1);
-          }
-        }
-        value
-          .filter(choice => this.completeValueList.indexOf(choice) === -1)
-          .forEach(choice => this.completeValueList.push(choice));
-        this.matSelect.value = this.completeValueList;
-        fn(this.completeValueList);
-        this.completeRowList.splice(0);
-        ((this.dataSource || {data: []}).data || [])
-          .filter(row => this.completeValueList.indexOf(row.id) !== -1)
-          .forEach(row => this.completeRowList.push(row));
-      } else {
+    this.matSelect.registerOnChange((value: any) => {
+      if (!this.multiple) {
+        this.updateCompleteRowList(value);
         fn(value);
-        this.completeRowList.splice(0);
-        ((this.dataSource || {data: []}).data || [])
-          .filter(row => row.id === value)
-          .forEach(row => this.completeRowList.push(row));
+        return;
       }
-    };
-    this.matSelect.registerOnChange(proxyFn);
+
+      // MatSelect only knows the visible options. Preserve hidden IDs and their
+      // original order. Keep string and number IDs distinct and publish snapshots.
+      const visible = new Set(this.tableDataSource.map(row => row.id));
+      const selected = new Set<string | number>(value);
+      const next = new Set(this.completeValueList.filter(id => !visible.has(id) || selected.has(id)));
+      selected.forEach(id => next.add(id));
+      if (next.size > 1) {
+        next.delete('');
+      }
+      this.completeValueList = Array.from(next);
+      this.resolveSelection();
+      this.matSelect.value = this.completeValueList;
+      fn(this.completeValueList.slice());
+      if (!next.size && this.resetOptionAction) {
+        this.resetOptionAction();
+      }
+    });
   }
 
   registerOnTouched(fn: () => {}): void {
@@ -351,31 +320,30 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
 
   writeValue(value: any): void {
     this.updateCompleteRowList(value);
-    this.matSelect.writeValue(value);
-    if (this.matSelect.value !== value) {
-      this.matSelect.value = value;
-    }
+    // In Material 8 writeValue alone does not update the value restored after filtering.
+    this.matSelect.value = value;
+    this.cd.markForCheck();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
 
-    if (!isNullOrUndefined(changes.resetFiltersOnOpen) && changes.resetFiltersOnOpen.currentValue !== false) {
+    if (changes.resetFiltersOnOpen != null && changes.resetFiltersOnOpen.currentValue !== false) {
       this.resetFilters();
     }
 
-    if (!isNullOrUndefined(changes.dataSource)) {
-      this.updateCompleteRowList(this.completeRowList.map(row => row.id));
+    if (changes.dataSource) {
+      this.resolveSelection();
     }
 
     // Proxy @Input bindings to MatSelect
-    if (!isNullOrUndefined(changes.matSelectConfigurator)) {
-      const configuration = changes.matSelectConfigurator.currentValue;
+    if (changes.matSelectConfigurator || changes.overallSearchEnabled || changes.dataSource) {
+      const configuration = this.matSelectConfigurator || {};
       Object.keys(configuration)
-        .filter(key => !['multiple', 'panelClass'].includes(key) && !this.controlValueAccessorKeys.includes(key))
+        .filter(key => SELECT_INPUTS.includes(key))
         .forEach(key => this.matSelect[key] = configuration[key]);
       const panelClass: string[] = [];
       panelClass.push('mat-select-search-table-panel');
-      if (!isNullOrUndefined(configuration.panelClass)) {
+      if (configuration.panelClass != null) {
         panelClass.push(configuration.panelClass);
       }
       if (this.overallSearchEnabled) {
@@ -384,23 +352,19 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       this.matSelect.panelClass = panelClass;
     }
 
-    if (!isNullOrUndefined(changes.matSelectSearchConfigurator)) {
+    if (changes.matSelectSearchConfigurator != null) {
       this.proxyMatSelectSearchConfiguration(changes.matSelectSearchConfigurator.currentValue);
     }
 
-    if (!isNullOrUndefined(changes.dataSource)
-      && !isNullOrUndefined(changes.dataSource.currentValue)
-      && isArray(changes.dataSource.currentValue.data)) {
-      this.tableDataSource = [...changes.dataSource.currentValue.data];
+    if (changes.dataSource) {
+      const columns = this.dataSource ? this.dataSource.columns : [];
+      this.tableDataSource = this.rows.slice();
       if (this.addNullRow()) {
         this.tableDataSource.unshift(this.nullRow);
       }
-      this.tableColumns = ['_selection', ...changes.dataSource.currentValue.columns.map(column => column.key)];
+      this.tableColumns = ['_selection', ...columns.map(column => column.key)];
       this.tableColumnsMap.clear();
-      changes.dataSource.currentValue.columns.forEach(column => this.tableColumnsMap.set(column.key, column));
-      this.applyProxyToArray(changes.dataSource.currentValue.data, () => {
-        this._onOptionsChange.next();
-      });
+      columns.forEach(column => this.tableColumnsMap.set(column.key, column));
       this._onOptionsChange.next();
     }
   }
@@ -437,21 +401,21 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
   }
 
   simpleTriggerLabelFn(value: MatSelectTableRow[]): string {
-    if (!isNullOrUndefined(this.triggerLabelSort)) {
-      this.sortData(value, this.triggerLabelSort.active, this.triggerLabelSort.direction);
+    if (this.triggerLabelSort != null) {
+      value = this.sortData(value.slice(), this.triggerLabelSort.active, this.triggerLabelSort.direction);
     }
     return value.map(row => {
-      if (isNullOrUndefined(row)) {
+      if (row == null) {
         return '';
       }
-      if (isNullOrUndefined(this.customTriggerLabelTemplate)
+      if (this.customTriggerLabelTemplate == null
         || typeof this.customTriggerLabelTemplate !== 'string'
         || this.customTriggerLabelTemplate.trim().length === 0) {
         return `${row.id}`;
       }
       let atLeastPartialSubstitution = false;
       const substitution: string = this.customTriggerLabelTemplate.replace(/[$]{1}[{]{1}([^}]+)[}]{1}?/g, (_, key) =>
-        !isNullOrUndefined(row[key]) && (atLeastPartialSubstitution = true) ? row[key] : '');
+        row[key] != null && (atLeastPartialSubstitution = true) ? row[key] : '');
       if (atLeastPartialSubstitution === false) {
         return `${row.id}`;
       }
@@ -463,53 +427,45 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
     this.overallSearchVisibleState = !this.overallSearchVisibleState;
     this.resetFilters();
     if (this.overallSearchVisibleState) {
-      setTimeout(() => this.matSelectSearch._focus());
+      timer(0).pipe(takeUntil(this._onDestroy)).subscribe(() => this.matSelectSearch._focus());
     }
   }
 
-  private updateCompleteRowList(value: any[]): void {
-    this.completeRowList.splice(0);
-    this.completeValueList.splice(0);
-    if (isNullOrUndefined(value)) {
-      return;
-    }
-    const valueArray: any[] = !isArray(value) ? [value] : value;
-    valueArray
-      .filter(valueId => !isNullOrUndefined(valueId))
-      .forEach(valueId => {
-        ((this.dataSource || {data: []}).data || [])
-          .filter(row => !isNullOrUndefined(row) && !isNullOrUndefined(row.id) && row.id === valueId)
-          .forEach(row => {
-            this.completeRowList.push(row);
-            this.completeValueList.push(row.id);
-          });
-      });
+  private updateCompleteRowList(value: any): void {
+    const values = Array.isArray(value) ? value : [value];
+    this.completeValueList = values.filter(id => id != null);
+    this.resolveSelection();
+  }
+
+  private resolveSelection(): void {
+    const byId = new Map(this.rows.map(row => [row.id, row] as [string | number, MatSelectTableRow]));
+    this.completeRowList = this.completeValueList.map(id => byId.get(id)).filter(Boolean);
   }
 
   private proxyMatSelectSearchConfiguration(configuration: { [key: string]: any }): void {
-    if (isNullOrUndefined(this.matSelectSearch)) {
+    if (this.matSelectSearch == null) {
       return;
     }
 
     // Proxy @Input bindings to NgxMatSelectSearch
-    Object.keys(configuration)
-      .filter(key => !['clearSearchInput'].includes(key) && !this.controlValueAccessorKeys.includes(key))
+    Object.keys(configuration || {})
+      .filter(key => SEARCH_INPUTS.includes(key))
       .forEach(key => this.matSelectSearch[key] = configuration[key]);
   }
 
   private applyColumnLevelFilters(data: MatSelectTableRow[]): void {
-    this.filteredOutRows = {};
+    this.filteredOutRows = Object.create(null);
     const filters: { [key: string]: { filter: MatSelectTableFilter, value: any } } = {};
     Object.keys(this.filterControls.controls)
       .filter(key => this.tableColumnsMap.has(key)
-        && !isNullOrUndefined(this.tableColumnsMap.get(key).filter)
+        && this.tableColumnsMap.get(key).filter != null
         // If filter is enabled
         && this.tableColumnsMap.get(key).filter.enabled !== false)
       .filter(key => {
         const value = this.filterControls.get(key).value;
-        return !isNullOrUndefined(value)
+        return value != null
           // If an array - check it's not empty
-          && ((isArray(value) && value.length > 0)
+          && ((Array.isArray(value) && value.length > 0)
             // If string - check that not blank
             || (typeof value === 'string' && value.trim().length > 0)
             // If number - check that toString() is not blank
@@ -524,13 +480,13 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       for (let k = 0; k < filterKeys.length; k++) {
         const filterKey: string = filterKeys[k];
         const row: MatSelectTableRow = data[i];
-        if (isNullOrUndefined(row)) {
+        if (row == null) {
           continue;
         }
         const cellValue: any = row[filterKey];
-        if (isNullOrUndefined(cellValue)) {
+        if (cellValue == null) {
           data.splice(i, 1).forEach(item => this.filteredOutRows[`${item.id}`] = item);
-          continue;
+          break;
         }
         const filter = filters[filterKey];
         const comparator = filter.filter.comparator;
@@ -539,7 +495,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
             data.splice(i, 1).forEach(item => this.filteredOutRows[`${item.id}`] = item);
             break;
           }
-        } else if (isNullOrUndefined(comparator) || comparator === 'equals') {
+        } else if (comparator == null || comparator === 'equals') {
           if (filter.value !== cellValue) {
             data.splice(i, 1).forEach(item => this.filteredOutRows[`${item.id}`] = item);
             break;
@@ -547,7 +503,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
         } else if (typeof cellValue === 'string' && typeof filter.value === 'string') {
           const cellValueLC: string = `${cellValue}`.toLowerCase();
           const filterValueLC: string = filter.value.toLowerCase();
-          if (isNullOrUndefined(comparator) || comparator === 'equalsIgnoreCase') {
+          if (comparator === 'equalsIgnoreCase') {
             if (filterValueLC !== cellValueLC) {
               data.splice(i, 1).forEach(item => this.filteredOutRows[`${item.id}`] = item);
               break;
@@ -579,8 +535,8 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
   }
 
   private applyOverallFilter(data: MatSelectTableRow[]): void {
-    this.filteredOutRows = {};
-    if (isNullOrUndefined(this.overallFilterControl.value)) {
+    this.filteredOutRows = Object.create(null);
+    if (this.overallFilterControl.value == null) {
       return;
     }
     const filterValueLC: string = this.overallFilterControl.value.toLowerCase();
@@ -593,7 +549,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       for (let j = this.dataSource.columns.length - 1; j >= 0; j--) {
         const key: string = this.dataSource.columns[j].key;
         const cellValue: any = row[key];
-        if (isNullOrUndefined(cellValue)) {
+        if (cellValue == null) {
           continue;
         }
         const cellValueLC: string = `${cellValue}`.toLowerCase();
@@ -606,16 +562,6 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
         data.splice(i, 1).forEach(item => this.filteredOutRows[`${item.id}`] = item);
       }
     }
-  }
-
-  private applyProxyToArray(array: any[], callback: () => void): void {
-    ['pop', 'push', 'reverse', 'shift', 'unshift', 'splice', 'sort'].forEach((methodName) => {
-      array[methodName] = function () {
-        const res = Array.prototype[methodName].apply(array, arguments); // call normal behaviour
-        callback.apply(array, arguments); // finally call the callback supplied
-        return res;
-      };
-    });
   }
 
   private resetFilters(): void {
@@ -667,9 +613,9 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       }
 
       // One null value check
-      if (isNullOrUndefined(aValue) && !isNullOrUndefined(bValue)) {
+      if (aValue == null && bValue != null) {
         return -1;
-      } else if (!isNullOrUndefined(aValue) && isNullOrUndefined(bValue)) {
+      } else if (aValue != null && bValue == null) {
         return 1;
       }
 
@@ -681,7 +627,7 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       }
 
       // User localeCompare for strings
-      if (isString(aValue) && isString(bValue)) {
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
         return (<string>aValue).localeCompare(<string>bValue) * (direction === 'asc' ? 1 : -1);
       }
 
@@ -690,27 +636,20 @@ export class MatSelectTableComponent implements ControlValueAccessor, OnInit, Af
       bValue = isNaN(<number>bValue) ? `${bValue}` : +bValue;
 
       // if one is number and other is String
-      if (isString(aValue) && isNumber(bValue)) {
+      if (typeof aValue === 'string' && typeof bValue === 'number') {
         return (1) * (direction === 'asc' ? 1 : -1);
       }
-      if (isNumber(aValue) && isString(bValue)) {
+      if (typeof aValue === 'number' && typeof bValue === 'string') {
         return (-1) * (direction === 'asc' ? 1 : -1);
       }
 
       // Compare as Numbers otherwise
       return (aValue > bValue ? 1 : -1) * (direction === 'asc' ? 1 : -1);
     });
-	
+
   }
 
   addNullRow(): boolean {
-    return !this.multiple && !isNullOrUndefined(this.labelForNullValue);
-  }
-  
-  private checkAndResetSelection() {	
-    if (this.matSelect.value && isArray(this.matSelect.value) && this.matSelect.value.length < 1	
-      && !isNullOrUndefined(this.resetOptionAction)) {	
-      this.resetOptionAction();	
-    }	
+    return !this.multiple && this.labelForNullValue != null;
   }
 }

@@ -1,35 +1,42 @@
-import { __spread, __decorate } from 'tslib';
-import { EventEmitter, ChangeDetectorRef, Input, Output, ViewChild, ElementRef, ViewChildren, Component, ChangeDetectionStrategy, forwardRef, HostListener, Directive, NgModule } from '@angular/core';
+import { __spread, __decorate, __metadata } from 'tslib';
+import { EventEmitter, ChangeDetectorRef, Input, Output, ViewChild, ElementRef, ViewChildren, QueryList, Component, ChangeDetectionStrategy, forwardRef, HostListener, Directive, NgModule } from '@angular/core';
 import { FormGroup, FormControl, NG_VALUE_ACCESSOR, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Subject, merge } from 'rxjs';
+import { Subject, merge, timer } from 'rxjs';
 import { MatOption, MatOptionModule, MatCommonModule } from '@angular/material/core';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MatTable, MatTableModule } from '@angular/material/table';
-import { isNullOrUndefined, isArray, isString, isNumber } from 'util';
 import { _isNumberValue } from '@angular/cdk/coercion';
-import { takeUntil, debounceTime, take } from 'rxjs/operators';
+import { takeUntil, debounceTime, take, startWith } from 'rxjs/operators';
 import { MatSelectSearchComponent, NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
 
 var MAX_SAFE_INTEGER = 9007199254740991;
+// Limit the configurators to public inputs. Form and selection state, panelClass
+// and clearSearchInput are managed by the wrapper.
+var SELECT_INPUTS = [
+    'placeholder', 'required', 'disableOptionCentering', 'compareWith', 'ariaLabel', 'ariaLabelledby',
+    'errorStateMatcher', 'typeaheadDebounceInterval', 'sortComparator', 'id', 'disableRipple', 'disabled'
+];
+var SEARCH_INPUTS = [
+    'placeholderLabel', 'type', 'noEntriesFoundLabel', 'indexAndLengthScreenReaderText', 'searching',
+    'disableInitialFocus', 'preventHomeEndKeyPropagation', 'disableScrollToActiveOnOptionsChanged', 'ariaLabel',
+    'showToggleAllCheckbox', 'toggleAllCheckboxChecked', 'toggleAllCheckboxIndeterminate',
+    'toggleAllCheckboxTooltipMessage', 'toogleAllCheckboxTooltipPosition'
+];
 var MatSelectTableComponent = /** @class */ (function () {
     function MatSelectTableComponent(cd) {
         this.cd = cd;
         this.nullRow = { id: null };
         this.close = new EventEmitter();
+        this.tableDataSource = [];
+        this.tableColumns = [];
+        this.filteredOutRows = Object.create(null);
         this.completeRowList = [];
         this.completeValueList = [];
-        this.controlValueAccessorKeys = [
-            'formControl',
-            'formControlName',
-            'formGroup',
-            'formGroupName',
-            'formArray',
-            'formArrayName'
-        ];
+        this.previousRows = [];
         /** Subject that emits when the component has been destroyed. */
         this._onDestroy = new Subject();
         this._onSelectOpen = new Subject();
@@ -45,10 +52,12 @@ var MatSelectTableComponent = /** @class */ (function () {
         this.matSelect.openedChange
             .pipe(takeUntil(this._onDestroy))
             .subscribe(function (opened) {
-            if (_this.resetFiltersOnOpen !== false || !_this.matOptions.length) {
+            // Material emits openedChange after its animation. A user can already be
+            // typing by then, so clear the previous search when the panel closes.
+            if (!opened && (_this.resetFiltersOnOpen !== false || !_this.matOptions.length)) {
                 _this.resetFilters();
             }
-            _this.overallSearchVisibleState = _this.overallSearchVisible;
+            _this.overallSearchVisibleState = _this.overallSearchVisible !== false;
             if (_this.resetSortOnOpen !== false) {
                 _this.sort.sort({ id: '', start: 'asc', disableClear: false });
             }
@@ -59,68 +68,30 @@ var MatSelectTableComponent = /** @class */ (function () {
             if (_this.overallSearchEnabled) {
                 _this.proxyMatSelectSearchConfiguration(_this.matSelectSearchConfigurator);
             }
-            // ToDo: get rid of this workaround (updates header row [otherwise sort mechanism produces glitches])
-            _this.table._headerRowDefChanged = true;
-            // Disable sort buttons to prevent sorting change on SPACE key pressed in filter field
-            setTimeout(function () { return [].forEach.call(_this.tableRef.nativeElement.querySelectorAll('button.mat-sort-header-button'), function (e) { return e.disabled = true; }); });
-            // Patch the height of the panel to include the height of the header and footer
-            var panelElement = _this.matSelect.panel.nativeElement;
-            var panelHeight = panelElement.getBoundingClientRect().height;
-            var tableAdditionalHeight = 0;
-            _this.table
-                ._getRenderedRows(_this.table._headerRowOutlet)
-                .concat(_this.table._getRenderedRows(_this.table._footerRowOutlet))
-                .forEach(function (row) { return tableAdditionalHeight += row.getBoundingClientRect().height; });
-            if (!isNaN(panelHeight)) {
-                panelElement.style.maxHeight = panelHeight + tableAdditionalHeight + "px";
-            }
-            if (!_this.matSelectSearchConfigurator.disableScrollToActiveOnOptionsChanged
-                && !isNullOrUndefined(_this.matSelect._keyManager) && _this.completeRowList.length > 0) {
-                _this._onSelectOpen.pipe(takeUntil(_this._onDestroy), debounceTime(1), take(1)).subscribe(function () {
-                    var firstValue = "" + _this.completeRowList[0].id;
-                    for (var i = 0; i < _this.tableDataSource.length; i++) {
-                        if ("" + _this.tableDataSource[i].id === firstValue) {
-                            _this.matSelect._keyManager.setActiveItem(i);
-                            try {
-                                _this.cd.detectChanges();
-                            }
-                            catch (ignored) {
-                            }
-                            break;
-                        }
+            // Measure the actual header instead of depending on MatTable's internal row outlets.
+            var panel = _this.matSelect.panel.nativeElement;
+            var height = panel.getBoundingClientRect().height;
+            var header = _this.tableRef.nativeElement.querySelector('tr[mat-header-row]');
+            panel.style.maxHeight = height + header.getBoundingClientRect().height + "px";
+            var config = _this.matSelectSearchConfigurator || {};
+            if (!config.disableScrollToActiveOnOptionsChanged && _this.completeRowList.length) {
+                var firstValue_1 = _this.completeRowList[0].id;
+                _this._onSelectOpen.pipe(debounceTime(1), take(1), takeUntil(_this._onDestroy)).subscribe(function () {
+                    var index = _this.tableDataSource.findIndex(function (row) { return row.id === firstValue_1; });
+                    if (index >= 0) {
+                        _this.matSelect._keyManager.setActiveItem(index);
+                        _this.cd.detectChanges();
                     }
                 });
-            }
-        });
-        this.matSelect.valueChange
-            .pipe(takeUntil(this._onDestroy))
-            .subscribe(function (value) {
-            if (!_this.multiple) {
-                return;
-            }
-            if (isArray(value) && value.length > 1 && value.some(function (v) { return v === ''; })) {
-                _this.writeValue(value.filter(function (v) { return v !== ''; }));
-                try {
-                    _this.cd.detectChanges();
-                }
-                catch (ignored) {
-                }
-            }
-            if (isArray(value) && value.length === 0) {
-                _this.checkAndResetSelection();
             }
         });
     };
     MatSelectTableComponent.prototype.ngAfterViewInit = function () {
         var _this = this;
-        merge.apply(void 0, __spread([
-            this._onOptionsChange,
-            this.sort.sortChange,
-            this.filterControls.valueChanges,
-            this.overallFilterControl.valueChanges
-        ])).pipe(takeUntil(this._onDestroy), debounceTime(100))
+        merge(this._onOptionsChange, this.sort.sortChange, this.filterControls.valueChanges, this.overallFilterControl.valueChanges)
+            .pipe(startWith(null), debounceTime(100), takeUntil(this._onDestroy))
             .subscribe(function () {
-            var dataClone = __spread(((_this.dataSource || { data: [] }).data || []));
+            var dataClone = _this.rows.slice();
             if (_this.addNullRow()) {
                 dataClone.unshift(_this.nullRow);
             }
@@ -132,38 +103,44 @@ var MatSelectTableComponent = /** @class */ (function () {
                 _this.applyColumnLevelFilters(dataClone);
             }
             // Inherit default sorting options if sort not specified
-            if (!_this.sort.active && !isNullOrUndefined(_this.defaultSort) && _this.defaultSort.active) {
+            if (!_this.sort.active && _this.defaultSort != null && _this.defaultSort.active) {
                 _this.sort.active = _this.defaultSort.active;
                 _this.sort.direction = _this.defaultSort.direction;
             }
             // Apply default or manual sorting
             _this.tableDataSource = !_this.sort.active ?
                 dataClone : _this.sortData(dataClone, _this.sort.active, _this.sort.direction);
-            try {
-                _this.cd.detectChanges();
-            }
-            catch (ignored) {
-            }
+            _this.cd.detectChanges();
             _this._onSelectOpen.next();
         });
         // Manually sort data for this.matSelect.options (QueryList<MatOption>) and notify matSelect.options of changes
         // It's important to keep this.matSelect.options order synchronized with data in the table
         //     because this.matSelect.options (QueryList<MatOption>) doesn't update it's state after table data is changed
-        this.matOptions.changes.subscribe(function () {
-            var options = {};
-            _this.matOptions.toArray()
-                .filter(function (option) { return !isNullOrUndefined(option); })
-                .forEach(function (option) { return options["" + option.value] = option; });
-            _this.matSelect.options.reset(_this.tableDataSource
-                .filter(function (row) { return !isNullOrUndefined(options["" + row.id]); })
-                .map(function (row) { return options["" + row.id]; }));
+        this.matOptions.changes.pipe(takeUntil(this._onDestroy)).subscribe(function () {
+            var options = new Map(_this.matOptions.map(function (option) { return [option.value, option]; }));
+            _this.matSelect.options.reset(_this.tableDataSource.map(function (row) { return options.get(row.id); }).filter(Boolean));
             _this.matSelect.options.notifyOnChanges();
         });
-        if (!isNullOrUndefined(this.matSelect._keyManager)) {
-            // Subscribe on KeyManager changes to highlight the table rows accordingly
-            this.matSelect._keyManager.change
-                .pipe(takeUntil(this._onDestroy))
-                .subscribe(function (activeRow) { return _this.tableActiveRow = activeRow; });
+        this.matSelect._keyManager.change
+            .pipe(takeUntil(this._onDestroy))
+            .subscribe(function (activeRow) { return _this.tableActiveRow = activeRow; });
+    };
+    Object.defineProperty(MatSelectTableComponent.prototype, "rows", {
+        get: function () {
+            return this.dataSource && this.dataSource.data || [];
+        },
+        enumerable: true,
+        configurable: true
+    });
+    // The demo and existing clients edit the input array in place. Observe those edits
+    // without overwriting the caller's array methods or retaining the component there.
+    MatSelectTableComponent.prototype.ngDoCheck = function () {
+        var _this = this;
+        var rows = this.rows;
+        if (rows.length !== this.previousRows.length || rows.some(function (row, i) { return row !== _this.previousRows[i]; })) {
+            this.previousRows = rows.slice();
+            this.resolveSelection();
+            this._onOptionsChange.next();
         }
     };
     MatSelectTableComponent.prototype.ngOnDestroy = function () {
@@ -173,33 +150,29 @@ var MatSelectTableComponent = /** @class */ (function () {
     };
     MatSelectTableComponent.prototype.registerOnChange = function (fn) {
         var _this = this;
-        var proxyFn = function (value) {
-            // ToDo: refactor - comparison mechanism isn't optimized. filteredOutRows is a map but completeValueList is an array
-            if (_this.multiple === true) {
-                for (var i = _this.completeValueList.length - 1; i >= 0; i--) {
-                    if (_this.filteredOutRows["" + _this.completeValueList[i]] === undefined && value.indexOf(_this.completeValueList[i]) === -1) {
-                        _this.completeValueList.splice(i, 1);
-                    }
-                }
-                value
-                    .filter(function (choice) { return _this.completeValueList.indexOf(choice) === -1; })
-                    .forEach(function (choice) { return _this.completeValueList.push(choice); });
-                _this.matSelect.value = _this.completeValueList;
-                fn(_this.completeValueList);
-                _this.completeRowList.splice(0);
-                ((_this.dataSource || { data: [] }).data || [])
-                    .filter(function (row) { return _this.completeValueList.indexOf(row.id) !== -1; })
-                    .forEach(function (row) { return _this.completeRowList.push(row); });
-            }
-            else {
+        this.matSelect.registerOnChange(function (value) {
+            if (!_this.multiple) {
+                _this.updateCompleteRowList(value);
                 fn(value);
-                _this.completeRowList.splice(0);
-                ((_this.dataSource || { data: [] }).data || [])
-                    .filter(function (row) { return row.id === value; })
-                    .forEach(function (row) { return _this.completeRowList.push(row); });
+                return;
             }
-        };
-        this.matSelect.registerOnChange(proxyFn);
+            // MatSelect only knows the visible options. Preserve hidden IDs and their
+            // original order. Keep string and number IDs distinct and publish snapshots.
+            var visible = new Set(_this.tableDataSource.map(function (row) { return row.id; }));
+            var selected = new Set(value);
+            var next = new Set(_this.completeValueList.filter(function (id) { return !visible.has(id) || selected.has(id); }));
+            selected.forEach(function (id) { return next.add(id); });
+            if (next.size > 1) {
+                next.delete('');
+            }
+            _this.completeValueList = Array.from(next);
+            _this.resolveSelection();
+            _this.matSelect.value = _this.completeValueList;
+            fn(_this.completeValueList.slice());
+            if (!next.size && _this.resetOptionAction) {
+                _this.resetOptionAction();
+            }
+        });
     };
     MatSelectTableComponent.prototype.registerOnTouched = function (fn) {
         this.matSelect.registerOnTouched(fn);
@@ -209,28 +182,27 @@ var MatSelectTableComponent = /** @class */ (function () {
     };
     MatSelectTableComponent.prototype.writeValue = function (value) {
         this.updateCompleteRowList(value);
-        this.matSelect.writeValue(value);
-        if (this.matSelect.value !== value) {
-            this.matSelect.value = value;
-        }
+        // In Material 8 writeValue alone does not update the value restored after filtering.
+        this.matSelect.value = value;
+        this.cd.markForCheck();
     };
     MatSelectTableComponent.prototype.ngOnChanges = function (changes) {
         var _this = this;
-        if (!isNullOrUndefined(changes.resetFiltersOnOpen) && changes.resetFiltersOnOpen.currentValue !== false) {
+        if (changes.resetFiltersOnOpen != null && changes.resetFiltersOnOpen.currentValue !== false) {
             this.resetFilters();
         }
-        if (!isNullOrUndefined(changes.dataSource)) {
-            this.updateCompleteRowList(this.completeRowList.map(function (row) { return row.id; }));
+        if (changes.dataSource) {
+            this.resolveSelection();
         }
         // Proxy @Input bindings to MatSelect
-        if (!isNullOrUndefined(changes.matSelectConfigurator)) {
-            var configuration_1 = changes.matSelectConfigurator.currentValue;
+        if (changes.matSelectConfigurator || changes.overallSearchEnabled || changes.dataSource) {
+            var configuration_1 = this.matSelectConfigurator || {};
             Object.keys(configuration_1)
-                .filter(function (key) { return !['multiple', 'panelClass'].includes(key) && !_this.controlValueAccessorKeys.includes(key); })
+                .filter(function (key) { return SELECT_INPUTS.includes(key); })
                 .forEach(function (key) { return _this.matSelect[key] = configuration_1[key]; });
             var panelClass = [];
             panelClass.push('mat-select-search-table-panel');
-            if (!isNullOrUndefined(configuration_1.panelClass)) {
+            if (configuration_1.panelClass != null) {
                 panelClass.push(configuration_1.panelClass);
             }
             if (this.overallSearchEnabled) {
@@ -238,22 +210,18 @@ var MatSelectTableComponent = /** @class */ (function () {
             }
             this.matSelect.panelClass = panelClass;
         }
-        if (!isNullOrUndefined(changes.matSelectSearchConfigurator)) {
+        if (changes.matSelectSearchConfigurator != null) {
             this.proxyMatSelectSearchConfiguration(changes.matSelectSearchConfigurator.currentValue);
         }
-        if (!isNullOrUndefined(changes.dataSource)
-            && !isNullOrUndefined(changes.dataSource.currentValue)
-            && isArray(changes.dataSource.currentValue.data)) {
-            this.tableDataSource = __spread(changes.dataSource.currentValue.data);
+        if (changes.dataSource) {
+            var columns = this.dataSource ? this.dataSource.columns : [];
+            this.tableDataSource = this.rows.slice();
             if (this.addNullRow()) {
                 this.tableDataSource.unshift(this.nullRow);
             }
-            this.tableColumns = __spread(['_selection'], changes.dataSource.currentValue.columns.map(function (column) { return column.key; }));
+            this.tableColumns = __spread(['_selection'], columns.map(function (column) { return column.key; }));
             this.tableColumnsMap.clear();
-            changes.dataSource.currentValue.columns.forEach(function (column) { return _this.tableColumnsMap.set(column.key, column); });
-            this.applyProxyToArray(changes.dataSource.currentValue.data, function () {
-                _this._onOptionsChange.next();
-            });
+            columns.forEach(function (column) { return _this.tableColumnsMap.set(column.key, column); });
             this._onOptionsChange.next();
         }
     };
@@ -287,21 +255,21 @@ var MatSelectTableComponent = /** @class */ (function () {
     };
     MatSelectTableComponent.prototype.simpleTriggerLabelFn = function (value) {
         var _this = this;
-        if (!isNullOrUndefined(this.triggerLabelSort)) {
-            this.sortData(value, this.triggerLabelSort.active, this.triggerLabelSort.direction);
+        if (this.triggerLabelSort != null) {
+            value = this.sortData(value.slice(), this.triggerLabelSort.active, this.triggerLabelSort.direction);
         }
         return value.map(function (row) {
-            if (isNullOrUndefined(row)) {
+            if (row == null) {
                 return '';
             }
-            if (isNullOrUndefined(_this.customTriggerLabelTemplate)
+            if (_this.customTriggerLabelTemplate == null
                 || typeof _this.customTriggerLabelTemplate !== 'string'
                 || _this.customTriggerLabelTemplate.trim().length === 0) {
                 return "" + row.id;
             }
             var atLeastPartialSubstitution = false;
             var substitution = _this.customTriggerLabelTemplate.replace(/[$]{1}[{]{1}([^}]+)[}]{1}?/g, function (_, key) {
-                return !isNullOrUndefined(row[key]) && (atLeastPartialSubstitution = true) ? row[key] : '';
+                return row[key] != null && (atLeastPartialSubstitution = true) ? row[key] : '';
             });
             if (atLeastPartialSubstitution === false) {
                 return "" + row.id;
@@ -314,52 +282,42 @@ var MatSelectTableComponent = /** @class */ (function () {
         this.overallSearchVisibleState = !this.overallSearchVisibleState;
         this.resetFilters();
         if (this.overallSearchVisibleState) {
-            setTimeout(function () { return _this.matSelectSearch._focus(); });
+            timer(0).pipe(takeUntil(this._onDestroy)).subscribe(function () { return _this.matSelectSearch._focus(); });
         }
     };
     MatSelectTableComponent.prototype.updateCompleteRowList = function (value) {
-        var _this = this;
-        this.completeRowList.splice(0);
-        this.completeValueList.splice(0);
-        if (isNullOrUndefined(value)) {
-            return;
-        }
-        var valueArray = !isArray(value) ? [value] : value;
-        valueArray
-            .filter(function (valueId) { return !isNullOrUndefined(valueId); })
-            .forEach(function (valueId) {
-            ((_this.dataSource || { data: [] }).data || [])
-                .filter(function (row) { return !isNullOrUndefined(row) && !isNullOrUndefined(row.id) && row.id === valueId; })
-                .forEach(function (row) {
-                _this.completeRowList.push(row);
-                _this.completeValueList.push(row.id);
-            });
-        });
+        var values = Array.isArray(value) ? value : [value];
+        this.completeValueList = values.filter(function (id) { return id != null; });
+        this.resolveSelection();
+    };
+    MatSelectTableComponent.prototype.resolveSelection = function () {
+        var byId = new Map(this.rows.map(function (row) { return [row.id, row]; }));
+        this.completeRowList = this.completeValueList.map(function (id) { return byId.get(id); }).filter(Boolean);
     };
     MatSelectTableComponent.prototype.proxyMatSelectSearchConfiguration = function (configuration) {
         var _this = this;
-        if (isNullOrUndefined(this.matSelectSearch)) {
+        if (this.matSelectSearch == null) {
             return;
         }
         // Proxy @Input bindings to NgxMatSelectSearch
-        Object.keys(configuration)
-            .filter(function (key) { return !['clearSearchInput'].includes(key) && !_this.controlValueAccessorKeys.includes(key); })
+        Object.keys(configuration || {})
+            .filter(function (key) { return SEARCH_INPUTS.includes(key); })
             .forEach(function (key) { return _this.matSelectSearch[key] = configuration[key]; });
     };
     MatSelectTableComponent.prototype.applyColumnLevelFilters = function (data) {
         var _this = this;
-        this.filteredOutRows = {};
+        this.filteredOutRows = Object.create(null);
         var filters = {};
         Object.keys(this.filterControls.controls)
             .filter(function (key) { return _this.tableColumnsMap.has(key)
-            && !isNullOrUndefined(_this.tableColumnsMap.get(key).filter)
+            && _this.tableColumnsMap.get(key).filter != null
             // If filter is enabled
             && _this.tableColumnsMap.get(key).filter.enabled !== false; })
             .filter(function (key) {
             var value = _this.filterControls.get(key).value;
-            return !isNullOrUndefined(value)
+            return value != null
                 // If an array - check it's not empty
-                && ((isArray(value) && value.length > 0)
+                && ((Array.isArray(value) && value.length > 0)
                     // If string - check that not blank
                     || (typeof value === 'string' && value.trim().length > 0)
                     // If number - check that toString() is not blank
@@ -374,13 +332,13 @@ var MatSelectTableComponent = /** @class */ (function () {
             for (var k = 0; k < filterKeys.length; k++) {
                 var filterKey = filterKeys[k];
                 var row = data[i];
-                if (isNullOrUndefined(row)) {
+                if (row == null) {
                     continue;
                 }
                 var cellValue = row[filterKey];
-                if (isNullOrUndefined(cellValue)) {
+                if (cellValue == null) {
                     data.splice(i, 1).forEach(function (item) { return _this.filteredOutRows["" + item.id] = item; });
-                    continue;
+                    break;
                 }
                 var filter = filters[filterKey];
                 var comparator = filter.filter.comparator;
@@ -390,7 +348,7 @@ var MatSelectTableComponent = /** @class */ (function () {
                         break;
                     }
                 }
-                else if (isNullOrUndefined(comparator) || comparator === 'equals') {
+                else if (comparator == null || comparator === 'equals') {
                     if (filter.value !== cellValue) {
                         data.splice(i, 1).forEach(function (item) { return _this.filteredOutRows["" + item.id] = item; });
                         break;
@@ -399,7 +357,7 @@ var MatSelectTableComponent = /** @class */ (function () {
                 else if (typeof cellValue === 'string' && typeof filter.value === 'string') {
                     var cellValueLC = ("" + cellValue).toLowerCase();
                     var filterValueLC = filter.value.toLowerCase();
-                    if (isNullOrUndefined(comparator) || comparator === 'equalsIgnoreCase') {
+                    if (comparator === 'equalsIgnoreCase') {
                         if (filterValueLC !== cellValueLC) {
                             data.splice(i, 1).forEach(function (item) { return _this.filteredOutRows["" + item.id] = item; });
                             break;
@@ -435,8 +393,8 @@ var MatSelectTableComponent = /** @class */ (function () {
     };
     MatSelectTableComponent.prototype.applyOverallFilter = function (data) {
         var _this = this;
-        this.filteredOutRows = {};
-        if (isNullOrUndefined(this.overallFilterControl.value)) {
+        this.filteredOutRows = Object.create(null);
+        if (this.overallFilterControl.value == null) {
             return;
         }
         var filterValueLC = this.overallFilterControl.value.toLowerCase();
@@ -449,7 +407,7 @@ var MatSelectTableComponent = /** @class */ (function () {
             for (var j = this.dataSource.columns.length - 1; j >= 0; j--) {
                 var key = this.dataSource.columns[j].key;
                 var cellValue = row[key];
-                if (isNullOrUndefined(cellValue)) {
+                if (cellValue == null) {
                     continue;
                 }
                 var cellValueLC = ("" + cellValue).toLowerCase();
@@ -462,15 +420,6 @@ var MatSelectTableComponent = /** @class */ (function () {
                 data.splice(i, 1).forEach(function (item) { return _this.filteredOutRows["" + item.id] = item; });
             }
         }
-    };
-    MatSelectTableComponent.prototype.applyProxyToArray = function (array, callback) {
-        ['pop', 'push', 'reverse', 'shift', 'unshift', 'splice', 'sort'].forEach(function (methodName) {
-            array[methodName] = function () {
-                var res = Array.prototype[methodName].apply(array, arguments); // call normal behaviour
-                callback.apply(array, arguments); // finally call the callback supplied
-                return res;
-            };
-        });
     };
     MatSelectTableComponent.prototype.resetFilters = function () {
         var _this = this;
@@ -513,10 +462,10 @@ var MatSelectTableComponent = /** @class */ (function () {
                 return 0;
             }
             // One null value check
-            if (isNullOrUndefined(aValue) && !isNullOrUndefined(bValue)) {
+            if (aValue == null && bValue != null) {
                 return -1;
             }
-            else if (!isNullOrUndefined(aValue) && isNullOrUndefined(bValue)) {
+            else if (aValue != null && bValue == null) {
                 return 1;
             }
             if (aValue instanceof Date) {
@@ -526,17 +475,17 @@ var MatSelectTableComponent = /** @class */ (function () {
                 bValue = bValue.getTime();
             }
             // User localeCompare for strings
-            if (isString(aValue) && isString(bValue)) {
+            if (typeof aValue === 'string' && typeof bValue === 'string') {
                 return aValue.localeCompare(bValue) * (direction === 'asc' ? 1 : -1);
             }
             // Try to convert to a Number type
             aValue = isNaN(aValue) ? "" + aValue : +aValue;
             bValue = isNaN(bValue) ? "" + bValue : +bValue;
             // if one is number and other is String
-            if (isString(aValue) && isNumber(bValue)) {
+            if (typeof aValue === 'string' && typeof bValue === 'number') {
                 return (1) * (direction === 'asc' ? 1 : -1);
             }
-            if (isNumber(aValue) && isString(bValue)) {
+            if (typeof aValue === 'number' && typeof bValue === 'string') {
                 return (-1) * (direction === 'asc' ? 1 : -1);
             }
             // Compare as Numbers otherwise
@@ -544,80 +493,91 @@ var MatSelectTableComponent = /** @class */ (function () {
         });
     };
     MatSelectTableComponent.prototype.addNullRow = function () {
-        return !this.multiple && !isNullOrUndefined(this.labelForNullValue);
-    };
-    MatSelectTableComponent.prototype.checkAndResetSelection = function () {
-        if (this.matSelect.value && isArray(this.matSelect.value) && this.matSelect.value.length < 1
-            && !isNullOrUndefined(this.resetOptionAction)) {
-            this.resetOptionAction();
-        }
+        return !this.multiple && this.labelForNullValue != null;
     };
     var MatSelectTableComponent_1;
     MatSelectTableComponent.ctorParameters = function () { return [
         { type: ChangeDetectorRef }
     ]; };
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Object)
     ], MatSelectTableComponent.prototype, "dataSource", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Boolean)
     ], MatSelectTableComponent.prototype, "multiple", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Boolean)
     ], MatSelectTableComponent.prototype, "overallSearchEnabled", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Boolean)
     ], MatSelectTableComponent.prototype, "overallSearchVisible", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Boolean)
     ], MatSelectTableComponent.prototype, "resetSortOnOpen", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Boolean)
     ], MatSelectTableComponent.prototype, "resetFiltersOnOpen", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Function)
     ], MatSelectTableComponent.prototype, "customTriggerLabelFn", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Object)
     ], MatSelectTableComponent.prototype, "triggerLabelSort", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", String)
     ], MatSelectTableComponent.prototype, "customTriggerLabelTemplate", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", String)
     ], MatSelectTableComponent.prototype, "labelForNullValue", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Object)
     ], MatSelectTableComponent.prototype, "matSelectConfigurator", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Object)
     ], MatSelectTableComponent.prototype, "matSelectSearchConfigurator", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Object)
     ], MatSelectTableComponent.prototype, "defaultSort", void 0);
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", Function)
     ], MatSelectTableComponent.prototype, "resetOptionAction", void 0);
     __decorate([
-        Output()
+        Output(),
+        __metadata("design:type", EventEmitter)
     ], MatSelectTableComponent.prototype, "close", void 0);
     __decorate([
-        ViewChild('componentSelect', { static: true })
+        ViewChild('componentSelect', { static: true }),
+        __metadata("design:type", MatSelect)
     ], MatSelectTableComponent.prototype, "matSelect", void 0);
     __decorate([
-        ViewChild(MatSelectSearchComponent, { static: false })
+        ViewChild(MatSelectSearchComponent, { static: false }),
+        __metadata("design:type", MatSelectSearchComponent)
     ], MatSelectTableComponent.prototype, "matSelectSearch", void 0);
     __decorate([
-        ViewChild(MatSort, { static: true })
+        ViewChild(MatSort, { static: true }),
+        __metadata("design:type", MatSort)
     ], MatSelectTableComponent.prototype, "sort", void 0);
     __decorate([
-        ViewChild(MatTable, { static: true })
-    ], MatSelectTableComponent.prototype, "table", void 0);
-    __decorate([
-        ViewChild('table', { read: ElementRef, static: true })
+        ViewChild('table', { read: ElementRef, static: true }),
+        __metadata("design:type", ElementRef)
     ], MatSelectTableComponent.prototype, "tableRef", void 0);
     __decorate([
-        ViewChildren(MatOption)
+        ViewChildren(MatOption),
+        __metadata("design:type", QueryList)
     ], MatSelectTableComponent.prototype, "matOptions", void 0);
     MatSelectTableComponent = MatSelectTableComponent_1 = __decorate([
         Component({
@@ -632,8 +592,9 @@ var MatSelectTableComponent = /** @class */ (function () {
                     multi: true
                 }
             ],
-            styles: [":host{display:block}:host mat-form-field{width:100%}::ng-deep .mat-select-panel.mat-select-search-table-panel{overflow-x:auto!important}::ng-deep .mat-select-panel.mat-select-search-table-panel .overall-search-toggle{z-index:102;position:absolute;left:13px;top:17px;cursor:pointer}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search{position:absolute;z-index:101}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search.hidden{display:none}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search .mat-select-search-inner{height:56px}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search .mat-select-search-inner .mat-select-search-input{margin-left:26px;width:calc(100% - 26px)}::ng-deep .mat-select-panel.mat-select-search-table-panel table{width:100%}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr{cursor:pointer;height:48px;max-height:48px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr mat-option{height:48px;max-height:48px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr.active{background:rgba(0,0,0,.04)}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td{-webkit-user-select:none;-moz-user-select:none;user-select:none;border-bottom:0!important;box-shadow:inset 0 -1px 0 0 rgba(0,0,0,.12)}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th ::ng-deep .mat-sort-header-container{height:55px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th ::ng-deep .mat-sort-header-container mat-form-field .mat-form-field-infix{width:initial}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th[aria-sort] ::ng-deep .mat-sort-header-arrow{opacity:1!important}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td mat-option,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th mat-option{background:0 0!important}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td.selection,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th.selection{width:56px;padding:0;margin:0}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td.selection.hidden mat-option,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th.selection.hidden mat-option{visibility:hidden}"]
-        })
+            styles: [":host{display:block}:host mat-form-field{width:100%}::ng-deep .mat-select-panel.mat-select-search-table-panel{overflow-x:auto!important}::ng-deep .mat-select-panel.mat-select-search-table-panel .overall-search-toggle{z-index:102;position:absolute;left:13px;top:17px;cursor:pointer}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search{position:absolute;z-index:101}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search.hidden{display:none}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search .mat-select-search-inner{height:56px}::ng-deep .mat-select-panel.mat-select-search-table-panel ngx-mat-select-search .mat-select-search-inner .mat-select-search-input{margin-left:26px;width:calc(100% - 26px)}::ng-deep .mat-select-panel.mat-select-search-table-panel table{width:100%}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr{cursor:pointer;height:48px;max-height:48px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr mat-option{height:48px;max-height:48px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr.active{background:rgba(0,0,0,.04)}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td{-webkit-user-select:none;user-select:none;border-bottom:0!important;box-shadow:inset 0 -1px 0 0 rgba(0,0,0,.12)}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th ::ng-deep .mat-sort-header-container{height:55px}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th ::ng-deep .mat-sort-header-container mat-form-field .mat-form-field-infix{width:initial}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th[aria-sort] ::ng-deep .mat-sort-header-arrow{opacity:1!important}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td mat-option,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th mat-option{background:0 0!important}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td.selection,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th.selection{width:56px;padding:0;margin:0}::ng-deep .mat-select-panel.mat-select-search-table-panel table tr td.selection.hidden mat-option,::ng-deep .mat-select-panel.mat-select-search-table-panel table tr th.selection.hidden mat-option{visibility:hidden}"]
+        }),
+        __metadata("design:paramtypes", [ChangeDetectorRef])
     ], MatSelectTableComponent);
     return MatSelectTableComponent;
 }());
@@ -664,13 +625,20 @@ var MatSelectTableInputRestrictionDirective = /** @class */ (function () {
         }
     };
     __decorate([
-        Input()
+        Input(),
+        __metadata("design:type", String)
     ], MatSelectTableInputRestrictionDirective.prototype, "appInputRestriction", void 0);
     __decorate([
-        HostListener('keypress', ['$event'])
+        HostListener('keypress', ['$event']),
+        __metadata("design:type", Function),
+        __metadata("design:paramtypes", [Object]),
+        __metadata("design:returntype", void 0)
     ], MatSelectTableInputRestrictionDirective.prototype, "onKeyPress", null);
     __decorate([
-        HostListener('paste', ['$event'])
+        HostListener('paste', ['$event']),
+        __metadata("design:type", Function),
+        __metadata("design:paramtypes", [Object]),
+        __metadata("design:returntype", void 0)
     ], MatSelectTableInputRestrictionDirective.prototype, "onPaste", null);
     MatSelectTableInputRestrictionDirective = __decorate([
         Directive({
