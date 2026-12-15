@@ -1,6 +1,6 @@
 {
   "name": "ngx-mat-select-table",
-  "version": "13.0.0",
+  "version": "14.0.0",
   "description": "A searchable Angular Material table with single and multiple selection for Angular forms",
   "license": "MIT",
   "author": "Kornell",
@@ -17,11 +17,11 @@
   ],
   "sideEffects": false,
   "peerDependencies": {
-    "@angular/cdk": "^13.0.0",
-    "@angular/common": "^13.0.0",
-    "@angular/core": "^13.0.0",
-    "@angular/forms": "^13.0.0",
-    "@angular/material": "^13.0.0",
+    "@angular/cdk": "^14.0.0",
+    "@angular/common": "^14.0.0",
+    "@angular/core": "^14.0.0",
+    "@angular/forms": "^14.0.0",
+    "@angular/material": "^14.0.0",
     "rxjs": "^7.8.2"
   },
   "dependencies": {
