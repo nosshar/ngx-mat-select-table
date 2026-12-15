@@ -8,7 +8,7 @@
       "projectType": "application",
       "architect": {
         "build": {
-          "builder": "@angular-devkit/build-angular:browser",
+          "builder": "@angular-devkit/build-angular:application",
           "options": {
             "outputPath": "dist/demo",
             "index": "src/index.html",
@@ -19,8 +19,10 @@
             "assets": [
               "src/favicon.ico"
             ],
-            "main": "src/main.ts",
-            "polyfills": "src/polyfills.ts"
+            "browser": "src/main.ts",
+            "polyfills": [
+              "zone.js"
+            ]
           },
           "configurations": {
             "production": {
@@ -28,8 +30,7 @@
               "outputHashing": "all",
               "sourceMap": false,
               "aot": true,
-              "extractLicenses": true,
-              "buildOptimizer": true
+              "extractLicenses": true
             },
             "development": {
               "optimization": false,
@@ -40,7 +41,7 @@
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
-            "browserTarget": "demo:build:development"
+            "buildTarget": "demo:build:development"
           }
         },
         "test": {

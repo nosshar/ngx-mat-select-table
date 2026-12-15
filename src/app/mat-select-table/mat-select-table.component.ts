@@ -2,10 +2,13 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, forwardRef,
   Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild
 } from '@angular/core';
-import {ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR} from '@angular/forms';
+import {CommonModule} from '@angular/common';
+import {A11yModule} from '@angular/cdk/a11y';
+import {MatTableModule} from '@angular/material/table';
+import {ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, ReactiveFormsModule} from '@angular/forms';
 import {SelectionModel} from '@angular/cdk/collections';
-import {ConnectedPosition} from '@angular/cdk/overlay';
-import {Sort} from '@angular/material/sort';
+import {ConnectedPosition, OverlayModule} from '@angular/cdk/overlay';
+import {Sort, MatSortModule} from '@angular/material/sort';
 import {Subject, Subscription} from 'rxjs';
 import {debounceTime} from 'rxjs/operators';
 import {MatSelectTableDataSource} from './MatSelectTableDataSource';
@@ -17,6 +20,8 @@ import {cellValue, filterRows, formatLabel, sortRows} from './table-utils';
 let nextId = 0;
 
 @Component({
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, A11yModule, OverlayModule, MatSortModule, MatTableModule],
   selector: 'ngx-mat-select-table',
   exportAs: 'ngx-mat-select-table',
   templateUrl: './mat-select-table.component.html',

@@ -4,8 +4,7 @@
     "outDir": "../out-tsc/app"
   },
   "files": [
-    "main.ts",
-    "polyfills.ts"
+    "main.ts"
   ],
   "include": [
     "**/*.d.ts"
