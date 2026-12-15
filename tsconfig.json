@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "es2017",
+    "target": "es2022",
     "module": "esnext",
     "moduleResolution": "node",
     "lib": [
@@ -13,7 +13,8 @@
     "importHelpers": true,
     "forceConsistentCasingInFileNames": true,
     "types": [],
-    "baseUrl": "."
+    "baseUrl": ".",
+    "useDefineForClassFields": false
   },
   "angularCompilerOptions": {
     "strictInjectionParameters": true

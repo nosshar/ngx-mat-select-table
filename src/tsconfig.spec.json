@@ -8,8 +8,6 @@
   },
   "include": [
     "**/*.spec.ts",
-    "**/*.d.ts",
-    "test.ts",
-    "polyfills.ts"
+    "**/*.d.ts"
   ]
 }

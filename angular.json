@@ -54,8 +54,10 @@
             "codeCoverageExclude": [
               "src/app/app*.ts"
             ],
-            "main": "src/test.ts",
-            "polyfills": "src/polyfills.ts"
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
           }
         }
       }
