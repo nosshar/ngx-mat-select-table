@@ -1,11 +1,22 @@
-@import "~@angular/material/prebuilt-themes/indigo-pink.css";
-@import "~material-design-icons-iconfont/dist/material-design-icons.css";
+@import '~@angular/material/prebuilt-themes/indigo-pink.css';
+
+:root {
+  color-scheme: light;
+  --nmst-accent: #3948be;
+  --nmst-highlight: #eef0ff;
+  --nmst-ink: #1b2640;
+}
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+}
 
 body {
-  margin: 0;
-  font-family: Roboto, sans-serif;
-  display: flex;
-  flex-direction: column;
-  width: 100vw;
-  height: 100vh;
+  background: #f5f7fb;
+  color: #1b2640;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+button, input { font: inherit; }

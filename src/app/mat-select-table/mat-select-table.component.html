@@ -1,103 +1,114 @@
-<mat-form-field>
-  <mat-select #componentSelect
-              [multiple]="multiple"
-              disableRipple>
+<button #trigger type="button" class="nmst-trigger" cdkOverlayOrigin #origin="cdkOverlayOrigin"
+        aria-haspopup="dialog" [attr.aria-expanded]="isOpen" [attr.aria-controls]="isOpen ? panelId : null"
+        [attr.aria-labelledby]="config.ariaLabelledby || null"
+        [attr.aria-label]="label + (triggerLabel ? ': ' + triggerLabel : '')"
+        [disabled]="disabled" (click)="open()" (keydown)="triggerKeydown($event)" (blur)="triggerBlur()">
+  <span class="nmst-value" [class.nmst-placeholder]="!triggerLabel">
+    {{ triggerLabel || config.placeholder || label }}
+  </span>
+  <span *ngIf="config.required" aria-hidden="true">*</span>
+  <span class="nmst-caret" aria-hidden="true"></span>
+</button>
 
-    <mat-select-trigger>
-      <ng-container *ngIf="!customTriggerLabelFn">{{simpleTriggerLabelFn(completeRowList)}}</ng-container>
-      <ng-container *ngIf="customTriggerLabelFn">{{customTriggerLabelFn(completeRowList)}}</ng-container>
-    </mat-select-trigger>
-
-    <ngx-mat-select-search *ngIf="overallSearchEnabled"
-                           [formControl]="overallFilterControl"
-                           [clearSearchInput]="resetFiltersOnOpen"
-                           [ngClass]="{hidden: overallSearchVisibleState !== true}">
-      <mat-icon *ngIf="matSelectSearchConfigurator?.clearIcon"
-                ngxMatSelectSearchClear
-                color="primary">{{matSelectSearchConfigurator.clearIcon}}</mat-icon>
-    </ngx-mat-select-search>
-    <mat-icon *ngIf="overallSearchEnabled"
-              (click)="toggleOverallSearch()"
-              class="overall-search-toggle"
-              color="primary">{{overallSearchVisibleState ? 'arrow_back' : 'search'}}</mat-icon>
-
-    <table #table
-           mat-table
-           matSort
-           [dataSource]="tableDataSource">
-
-      <ng-container *ngFor="let columnKey of tableColumns; let i = index"
-                    [matColumnDef]="columnKey"
-                    [ngSwitch]="columnKey">
-
-        <ng-container *ngSwitchCase="'_selection'">
-          <th mat-header-cell *matHeaderCellDef [ngClass]="{selection: true, hidden: !multiple}"></th>
-          <td mat-cell *matCellDef="let row" [ngClass]="{selection: true, hidden: !multiple}">
-            <mat-option [value]="row.id" (click)="row.id === '' && resetOptionAction ? resetOptionAction() : null"></mat-option>
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin"
+             [cdkConnectedOverlayOpen]="isOpen" [cdkConnectedOverlayPositions]="positions"
+             [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+             [cdkConnectedOverlayPush]="true" (attach)="focusPanel()"
+             (backdropClick)="closePanel()" (detach)="closePanel()">
+  <section #panel class="nmst-panel mat-select-panel mat-select-search-table-panel"
+           [ngClass]="config.panelClass || ''" [style.width]="panelWidth"
+           [id]="panelId" role="dialog" aria-modal="true" [attr.aria-label]="label"
+           tabindex="-1" cdkTrapFocus (keydown)="panelKeydown($event)">
+    <div class="nmst-toolbar">
+      <button *ngIf="overallSearchEnabled" type="button" class="nmst-icon nmst-toggle-search"
+              (click)="toggleOverallSearch()" [attr.aria-pressed]="overallSearchVisibleState"
+              aria-label="Search all columns" title="Search all columns">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="10" r="6.5"></circle><path d="M15 15l6 6"></path>
+        </svg>
+      </button>
+      <ng-container *ngIf="overallSearchVisibleState; else title">
+        <input class="nmst-search" [type]="searchConfig.type === 'search' ? 'search' : 'text'"
+               [formControl]="overallFilterControl" autocomplete="off"
+               [placeholder]="searchConfig.placeholderLabel || 'Search all columns'"
+               [attr.aria-label]="searchConfig.ariaLabel || searchConfig.placeholderLabel || 'Search all columns'">
+        <button *ngIf="overallFilterControl.value" type="button" class="nmst-icon nmst-clear-search"
+                aria-label="Clear search" title="Clear search" (click)="clearSearch()">
+          <span *ngIf="searchConfig.clearIcon && searchConfig.clearIcon !== 'close'; else cross"
+                class="material-icons" aria-hidden="true">{{ searchConfig.clearIcon }}</span>
+        </button>
+      </ng-container>
+      <ng-template #title><span class="nmst-title">{{ label }}</span></ng-template>
+      <button type="button" class="nmst-icon nmst-close" aria-label="Close" title="Close" (click)="closePanel()">
+        <ng-container *ngTemplateOutlet="cross"></ng-container>
+      </button>
+    </div>
+    <div class="nmst-scroll">
+      <table mat-table [dataSource]="tableDataSource" role="grid" [attr.aria-label]="label"
+             [attr.aria-multiselectable]="multiple" [attr.aria-busy]="!!searchConfig.searching"
+             matSort [matSortActive]="sort.active" [matSortDirection]="sort.direction"
+             (matSortChange)="sortChanged($event)">
+        <ng-container matColumnDef="_selection">
+          <th mat-header-cell *matHeaderCellDef class="nmst-indicator" aria-label="Selected"></th>
+          <td mat-cell *matCellDef="let row" class="nmst-indicator" aria-hidden="true">
+            <span class="nmst-check" [class.nmst-single]="!multiple"></span>
           </td>
         </ng-container>
-
-        <ng-container *ngSwitchDefault>
-          <th mat-header-cell
-              mat-sort-header
-              [disabled]="!tableColumnsMap.get(columnKey).sortable"
-              *matHeaderCellDef>
-            <!-- Header cell -->
-            <ng-container [ngSwitch]="tableColumnsMap.get(columnKey).filter?.type">
-              <ng-container *ngSwitchCase="'string'"
-                            [ngTemplateOutlet]="filterTypeString"
-                            [ngTemplateOutletContext]="{column: tableColumnsMap.get(columnKey)}"></ng-container>
-              <ng-container *ngSwitchCase="'number'"
-                            [ngTemplateOutlet]="filterTypeNumber"
-                            [ngTemplateOutletContext]="{column: tableColumnsMap.get(columnKey)}"></ng-container>
-              <div *ngSwitchDefault>{{tableColumnsMap.get(columnKey).name}}</div>
+        <ng-container *ngFor="let column of columns; let first = first" [matColumnDef]="column.key">
+          <th mat-header-cell *matHeaderCellDef [attr.data-column]="column.key">
+            <div *ngIf="column.sortable; else plain" class="nmst-sort" [mat-sort-header]="column.key"
+                 [attr.mat-sort-header]="column.key" [attr.data-column]="column.key">{{ column.name }}</div>
+            <ng-template #plain><span class="nmst-heading">{{ column.name }}</span></ng-template>
+            <ng-container *ngIf="!overallSearchVisibleState && column.filter && column.filter.enabled !== false"
+                          [ngSwitch]="column.filter?.type">
+              <select *ngSwitchCase="'select-multiple'" multiple class="nmst-filter"
+                      [attr.data-column]="column.key" [attr.aria-label]="'Filter ' + column.name"
+                      [formControl]="filterFormControl(column.key)">
+                <option *ngFor="let value of selectOptions.get(column.key)" [ngValue]="value">{{ value }}</option>
+              </select>
+              <ng-container *ngSwitchDefault>
+                <select *ngIf="selectOptions.has(column.key); else textFilter" class="nmst-filter"
+                        [attr.data-column]="column.key" [attr.aria-label]="'Filter ' + column.name"
+                        [formControl]="filterFormControl(column.key)">
+                  <option [ngValue]="null">All</option>
+                  <option *ngFor="let value of selectOptions.get(column.key)" [ngValue]="value">{{ value }}</option>
+                </select>
+              </ng-container>
+              <ng-template #textFilter>
+                <input *ngIf="column.filter?.type === 'number'; else stringFilter" type="number" class="nmst-filter"
+                       [attr.data-column]="column.key" [attr.aria-label]="'Filter ' + column.name"
+                       [placeholder]="column.name" [formControl]="filterFormControl(column.key)">
+                <ng-template #stringFilter>
+                  <input type="text" class="nmst-filter" autocomplete="off"
+                         [attr.data-column]="column.key" [attr.aria-label]="'Filter ' + column.name"
+                         [placeholder]="column.name" [formControl]="filterFormControl(column.key)">
+                </ng-template>
+              </ng-template>
             </ng-container>
           </th>
-          <td mat-cell *matCellDef="let row"
-              [colSpan]="addNullRow() && row.id === null && i === 1 ? tableColumns.length : 1"
-              [ngStyle]="{display: addNullRow() && row.id === null && i !== 1 ? 'none' : ''}"
-          >
-            {{addNullRow() && row.id === null && i === 1 ? labelForNullValue : row[columnKey]}}
+          <td mat-cell *matCellDef="let row" [attr.data-column]="column.key"
+              [attr.colspan]="row.id == null && first ? columns.length : null"
+              [style.display]="row.id == null && !first ? 'none' : null">
+            {{ row.id == null ? labelForNullValue : cell(row, column.key) }}
           </td>
         </ng-container>
-
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="tableColumns; sticky: true"></tr>
-      <tr mat-row *matRowDef="let row; columns: tableColumns; let i = index"
-          (click)="emulateMatOptionClick($event)"
-          [ngClass]="{active: i === tableActiveRow}"></tr>
-    </table>
-
-  </mat-select>
-</mat-form-field>
-
-<ng-template #filterTypeString
-             let-column='column'>
-  <mat-form-field
-    (click)="$event.stopPropagation()"
-    class="filter">
-    <input matInput
-           [formControl]="filterFormControl(column.key)"
-           (keydown)="$event.stopPropagation()"
-           (keyup)="$event.stopPropagation()"
-           (keypress)="$event.stopPropagation()"
-           [placeholder]="column.name"/>
-  </mat-form-field>
+        <tr mat-header-row *matHeaderRowDef="tableColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: tableColumns; let i = index" class="nmst-row"
+            [attr.data-id]="row.id == null ? 'null' : row.id" [attr.aria-selected]="isSelected(row)"
+            [attr.tabindex]="tableActiveRow === i ? 0 : -1" (focus)="tableActiveRow = i"
+            (click)="choose(row, i)"></tr>
+      </table>
+      <div *ngIf="!tableDataSource.length" class="nmst-empty" role="status">
+        {{ searchConfig.noEntriesFoundLabel || 'No entries found' }}
+      </div>
+    </div>
+    <div class="nmst-status" role="status" aria-live="polite" aria-atomic="true">
+      <span>{{ searchConfig.searching ? 'Searching…' : tableDataSource.length + ' rows' }}</span>
+      <span *ngIf="multiple">{{ completeRowList.length }} selected</span>
+    </div>
+  </section>
 </ng-template>
 
-<ng-template #filterTypeNumber
-             let-column='column'>
-  <mat-form-field
-    (click)="$event.stopPropagation()"
-    class="filter">
-    <input matInput
-           [formControl]="filterFormControl(column.key)"
-           (keydown)="$event.stopPropagation()"
-           (keyup)="$event.stopPropagation()"
-           (keypress)="$event.stopPropagation()"
-           [placeholder]="column.name"
-           type="number"
-           appInputRestriction="integer"/>
-  </mat-form-field>
+<ng-template #cross>
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M6 18L18 6"></path></svg>
 </ng-template>

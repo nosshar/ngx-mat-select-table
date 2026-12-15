@@ -13,9 +13,7 @@
     "importHelpers": true,
     "forceConsistentCasingInFileNames": true,
     "types": [],
-    "baseUrl": ".",
-    "emitDecoratorMetadata": true,
-    "downlevelIteration": true
+    "baseUrl": "."
   },
   "angularCompilerOptions": {
     "strictInjectionParameters": true

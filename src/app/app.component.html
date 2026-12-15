@@ -1,65 +1,121 @@
-<mat-checkbox data-testid="multiple" [formControl]="multiple">Multiple</mat-checkbox>
-<mat-checkbox [formControl]="overallSearchEnabled">Enable Overall Search</mat-checkbox>
-<mat-checkbox [formControl]="overallSearchVisible">Overall Search Visible On Open</mat-checkbox>
-<mat-checkbox [formControl]="resetSortOnOpen">Reset Sort On Open</mat-checkbox>
-<mat-checkbox [formControl]="resetFiltersOnOpen">Reset Filters On Open</mat-checkbox>
-<mat-form-field>
-  <input matInput
-         [formControl]="additionalRowsControl"
-         type="number" data-testid="rows"
-         placeholder="Generate additional rows"/>
-</mat-form-field>
-<mat-form-field>
-  <input matInput
-         [formControl]="customTriggerLabelTemplate"
-         placeholder="Provide custom trigger label template"/>
-</mat-form-field>
-<div>
-  &nbsp;
-  <button (click)="customTriggerLabelTemplate.setValue('')"
-          mat-raised-button
-          color="primary"
-          [innerHTML]="'Reset to default'"></button>
-  &nbsp;
-  <button (click)="customTriggerLabelTemplate.setValue('#${id}. ${name}')"
-          mat-raised-button
-          color="primary"
-          [innerHTML]="'#${id}. ${name}'"></button>
-  &nbsp;
-  <button (click)="customTriggerLabelTemplate.setValue('#${id}. ${name} (${address})')"
-          mat-raised-button
-          color="primary"
-          [innerHTML]="'#${id}. ${name} (${address})'"></button>
-</div>
+<header class="masthead">
+  <div class="wrap brand">
+    <svg class="mark" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+      <rect width="36" height="36" rx="10" fill="#3948be"/>
+      <g stroke="white" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="9" width="20" height="18" rx="2"/>
+        <path d="M8 15h20M8 21h9M15 15v12"/>
+        <path stroke="#3948be" stroke-width="6" d="M21 23l4 4 6-9"/>
+        <path stroke="#85f8d2" stroke-width="2.5" d="M21 23l4 4 6-9"/>
+      </g>
+    </svg>
+    ngx-mat-select-table
+    <span class="tech">Angular Material</span>
+  </div>
+</header>
 
-<div style="width: 300px">
-  <ngx-mat-select-table *ngIf="redrawSubject$.value"
-                        [formControl]="control"
-                        [matSelectConfigurator]="{
-                          placeholder: 'Select something',
-                          panelClass: 'custom-panel-width-600',
-                          disableOptionCentering: true
-                        }"
-                        [matSelectSearchConfigurator]="{
-                          placeholderLabel: 'Overall Search',
-                          type: 'text',
-                          noEntriesFoundLabel: 'No entries found',
-                          searching: false,
-                          disableInitialFocus: false,
-                          preventHomeEndKeyPropagation: true,
-                          disableScrollToActiveOnOptionsChanged: false,
-                          clearIcon: 'close'
-                        }"
-                        [defaultSort]="defaultSort"
-                        [labelForNullValue]="'No value selected'"
-                        [multiple]="multipleValue"
-                        [overallSearchEnabled]="overallSearchEnabled.value"
-                        [overallSearchVisible]="overallSearchVisible.value"
-                        [customTriggerLabelTemplate]="customTriggerLabelTemplate.value"
-                        [resetSortOnOpen]="resetSortOnOpen.value"
-                        [resetFiltersOnOpen]="resetFiltersOnOpen.value"
-                        [dataSource]="dataSource"></ngx-mat-select-table>
-</div>
-<output data-testid="selection">{{control.value | json}}</output>
-<div>* Name field sorting in startsWithIgnoreCase mode</div>
-<div>* Address field sorting in containsIgnoreCase mode</div>
+<main class="wrap">
+  <h1>Component playground</h1>
+  <p class="intro">Select records from a searchable table and inspect the form value.</p>
+  <div class="layout">
+    <section class="card preview" aria-labelledby="preview-title">
+      <div class="section-head">
+        <h2 id="preview-title">Live preview</h2>
+        <span class="count">{{ dataSource.data.length }} rows</span>
+      </div>
+      <div class="picker">
+        <ngx-mat-select-table [formControl]="control" [dataSource]="dataSource"
+                              [matSelectConfigurator]="selectConfig" [matSelectSearchConfigurator]="searchConfig"
+                              [defaultSort]="defaultSort" labelForNullValue="No value selected"
+                              [multiple]="multiple" [overallSearchEnabled]="overallSearchEnabled"
+                              [overallSearchVisible]="overallSearchVisible"
+                              [resetSortOnOpen]="resetSortOnOpen" [resetFiltersOnOpen]="resetFiltersOnOpen"
+                              [customTriggerLabelTemplate]="customTriggerLabelTemplate"></ngx-mat-select-table>
+      </div>
+      <p class="hint">
+        <kbd>↑</kbd> <kbd>↓</kbd> Navigate
+        <kbd>Enter</kbd> Select
+        <kbd>Esc</kbd> Close
+      </p>
+      <ng-container *ngIf="selectedRows as records">
+        <div class="selection-heading">
+          <h3>Selected records</h3>
+          <span>{{ records.length }}</span>
+        </div>
+        <div class="rows" *ngIf="records.length; else empty">
+          <table aria-label="Selected records">
+            <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Address</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let record of records">
+                <td>{{ record.id }}</td>
+                <td>{{ record.name }}</td>
+                <td>{{ record.address }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #empty>
+          <p class="empty">Open the selector to choose {{ multiple ? 'one or more rows' : 'a row' }}.</p>
+        </ng-template>
+      </ng-container>
+      <div class="value">
+        <span>FormControl.value</span>
+        <code data-testid="selection" aria-live="polite">{{ formValue }}</code>
+      </div>
+      <p class="note">
+        Filter by exact ID, the beginning of a name or any part of an address.
+        Click a name or address heading to sort.
+      </p>
+    </section>
+
+    <section class="card options" aria-labelledby="options-title">
+      <div class="section-head">
+        <h2 id="options-title">Settings</h2>
+        <button type="button" class="reset" data-testid="reset" (click)="reset()">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+               stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 7a7 7 0 1 1 0 6M3 2v5h5"/>
+          </svg>
+          Reset
+        </button>
+      </div>
+      <div class="switches">
+        <label>Multiple selection
+          <input type="checkbox" role="switch" #mode data-testid="multiple"
+                 [checked]="multiple" (change)="switchMode(mode.checked)">
+        </label>
+        <label>Global search
+          <input type="checkbox" role="switch" #search [checked]="overallSearchEnabled"
+                 (change)="overallSearchEnabled = search.checked">
+        </label>
+        <label [class.inactive]="!overallSearchEnabled">Show search on open
+          <input type="checkbox" role="switch" #visible [disabled]="!overallSearchEnabled"
+                 [checked]="overallSearchVisible" (change)="overallSearchVisible = visible.checked">
+        </label>
+        <label>Reset sorting on open
+          <input type="checkbox" role="switch" #sorting [checked]="resetSortOnOpen"
+                 (change)="resetSortOnOpen = sorting.checked">
+        </label>
+        <label>Clear filters on open
+          <input type="checkbox" role="switch" #filters [checked]="resetFiltersOnOpen"
+                 (change)="resetFiltersOnOpen = filters.checked">
+        </label>
+      </div>
+      <div class="format">
+        <label for="template">Selection label</label>
+        <div class="presets" role="group" aria-label="Label templates">
+          <button *ngFor="let preset of presets" type="button"
+                  [attr.aria-pressed]="customTriggerLabelTemplate === preset.template"
+                  (click)="customTriggerLabelTemplate = preset.template">{{ preset.label }}</button>
+        </div>
+        <input id="template" #template type="text" autocomplete="off" [value]="customTriggerLabelTemplate"
+               (input)="customTriggerLabelTemplate = template.value" placeholder="${id}">
+      </div>
+      <div class="generate">
+        <label for="extra">Additional rows<small>From 0 to 10,000</small></label>
+        <input #rows id="extra" data-testid="rows" inputmode="numeric" type="number" min="0" max="10000" step="1"
+               [value]="additionalRows" (input)="setAdditionalRows(rows)" (blur)="rows.value = additionalRows.toString()">
+      </div>
+    </section>
+  </div>
+</main>

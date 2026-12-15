@@ -1,416 +1,460 @@
-import {OverlayContainer} from '@angular/cdk/overlay';
-import {Component} from '@angular/core';
-import {ComponentFixture, fakeAsync, flush, TestBed, tick} from '@angular/core/testing';
+import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
+import {Component, ViewChild} from '@angular/core';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
-import {MatSelect} from '@angular/material/select';
 import {Sort} from '@angular/material/sort';
-import {By} from '@angular/platform-browser';
 import {NoopAnimationsModule} from '@angular/platform-browser/animations';
-import {MatSelectTableFilter} from './MatSelectTableFilter';
-import {MatSelectTableComponent, MatSelectTableDataSource, MatSelectTableRow, NgxMatSelectTableModule} from './public_api';
+import {
+  MatSelectTableComponent, MatSelectTableConfig, MatSelectTableDataSource, MatSelectTableRow,
+  MatSelectTableSearchConfig, MatSelectTableValue, NgxMatSelectTableModule
+} from './public_api';
+import {MatSelectTableHarness} from './mat-select-table.harness';
 
-interface Row extends MatSelectTableRow {
+interface Person extends MatSelectTableRow {
   name: string;
-  score: number;
+  city: string;
 }
 
 @Component({
   template: `
-    <ngx-mat-select-table [dataSource]="source" [formControl]="control" [multiple]="multiple"
-      [labelForNullValue]="nullLabel" [resetOptionAction]="reset"
-      [overallSearchEnabled]="search" [overallSearchVisible]="showSearch"
-      [resetSortOnOpen]="resetSort" [resetFiltersOnOpen]="resetFilters"
-      [defaultSort]="sort" [matSelectConfigurator]="selectOptions"
-      [matSelectSearchConfigurator]="searchOptions" [customTriggerLabelFn]="label"
-      [customTriggerLabelTemplate]="labelTemplate" (close)="closed($event)">
-    </ngx-mat-select-table>`
+    <ngx-mat-select-table [formControl]="control" [dataSource]="source" [multiple]="multiple"
+      [matSelectConfigurator]="config" [matSelectSearchConfigurator]="search"
+      [overallSearchEnabled]="searchEnabled" [overallSearchVisible]="searchVisible"
+      [resetFiltersOnOpen]="resetFilters" [resetSortOnOpen]="resetSort"
+      [defaultSort]="defaultSort" [triggerLabelSort]="labelSort"
+      [customTriggerLabelFn]="labelFn" [customTriggerLabelTemplate]="labelTemplate"
+      [labelForNullValue]="nullLabel" [resetOptionAction]="resetAction"
+      (close)="closed.push($event)"></ngx-mat-select-table>
+  `
 })
 class HostComponent {
-  control = new FormControl();
+  @ViewChild(MatSelectTableComponent, {static: true}) table!: MatSelectTableComponent;
+  control = new FormControl(null as MatSelectTableValue);
   multiple = false;
-  nullLabel: string;
-  reset: () => void;
-  search = false;
-  showSearch = false;
-  resetSort: boolean;
-  resetFilters: boolean;
-  sort: Sort;
-  selectOptions: any;
-  searchOptions: any;
-  label: (rows: Row[]) => string;
-  labelTemplate: string;
-  closed = jasmine.createSpy('closed');
-  source: MatSelectTableDataSource<Row> = {
+  searchEnabled = false;
+  searchVisible = true;
+  resetFilters = true;
+  resetSort = true;
+  closed: boolean[] = [];
+  defaultSort?: Sort;
+  labelSort?: Sort;
+  labelTemplate = '${name}';
+  labelFn?: (rows: MatSelectTableRow[]) => string;
+  nullLabel?: string;
+  resetAction?: () => void;
+  config: MatSelectTableConfig = {placeholder: 'Pick a person'};
+  search: MatSelectTableSearchConfig = {placeholderLabel: 'Find', noEntriesFoundLabel: 'No matches'};
+  source: MatSelectTableDataSource<Person> = {
     columns: [
-      {key: 'name', name: 'Name', sortable: true, filter: {type: 'string'}},
-      {key: 'score', name: 'Score', sortable: true, filter: {type: 'number'}}
+      {key: 'id', name: 'ID', filter: {type: 'number'}},
+      {key: 'name', name: 'Name', sortable: true, filter: {type: 'string', comparator: 'startsWithIgnoreCase'}},
+      {key: 'city', name: 'City', sortable: true}
     ],
     data: [
-      {id: 3, name: 'Alpha', score: 0},
-      {id: 5, name: 'alphabet', score: 10},
-      {id: 7, name: 'Beta', score: 2},
-      {id: 9, name: null, score: 2}
+      {id: 2, name: 'Ben', city: 'Rome'},
+      {id: 0, name: 'Ana', city: 'Oslo'},
+      {id: 1, name: 'Ada', city: 'Paris'}
     ]
   };
 }
 
-describe('MatSelectTableComponent', () => {
+describe('MatSelectTableComponent in a reactive form', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
-  let table: MatSelectTableComponent;
-  let select: MatSelect;
-  let overlay: OverlayContainer;
-  let panel: HTMLElement;
+  let table: MatSelectTableHarness;
+  let trigger: HTMLButtonElement;
+  let changes: MatSelectTableValue[];
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [NgxMatSelectTableModule, ReactiveFormsModule, NoopAnimationsModule],
-      declarations: [HostComponent]
-    });
-    overlay = TestBed.get(OverlayContainer);
-    panel = overlay.getContainerElement();
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [HostComponent],
+      imports: [ReactiveFormsModule, NoopAnimationsModule, NgxMatSelectTableModule]
+    }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
+    changes = [];
   });
 
-  afterEach(() => {
-    fixture.destroy();
-    overlay.ngOnDestroy();
-  });
+  afterEach(() => fixture.destroy());
 
-  function settle(): void {
+  async function render(initial: MatSelectTableValue = null): Promise<void> {
+    host.control.setValue(initial);
+    host.control.valueChanges.subscribe(value => changes.push(value));
     fixture.detectChanges();
-    tick(300);
+    trigger = fixture.nativeElement.querySelector('button.nmst-trigger');
+    table = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectTableHarness);
+  }
+
+  function panel(): HTMLElement {
+    const dialog = document.getElementById(trigger.getAttribute('aria-controls') || '');
+    if (!dialog) { throw new Error('Missing overlay for the active trigger'); }
+    return dialog;
+  }
+
+  function element<T extends HTMLElement = HTMLElement>(selector: string): T {
+    const match = panel().querySelector<T>(selector);
+    if (!match) { throw new Error('Missing panel element: ' + selector); }
+    return match;
+  }
+
+  async function settle(): Promise<void> {
     fixture.detectChanges();
-    // CDK keeps a fallback timeout while detaching the overlay backdrop.
-    flush();
+    await fixture.whenStable();
+    fixture.detectChanges();
   }
 
-  function mount(): void {
-    settle();
-    table = fixture.debugElement.query(By.directive(MatSelectTableComponent)).componentInstance;
-    select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance;
+  function typeIn(selector: string, text: string): void {
+    const input = element<HTMLInputElement>(selector);
+    input.value = text;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
   }
 
-  function open(): void {
-    select.open();
-    settle();
-    expect(select.panelOpen).toBe(true);
+  async function key(target: HTMLElement, name: string): Promise<void> {
+    target.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true}));
+    await settle();
   }
 
-  function clickRow(index: number, target = 'td:last-child'): void {
-    const row = panel.querySelectorAll('tr[mat-row]')[index];
-    (row.querySelector(target) as HTMLElement).click();
-    settle();
-  }
-
-  function ids(): Array<string | number> {
-    return table.tableDataSource.map(row => row.id);
-  }
-
-  function filter(key: string, value: any): void {
-    table.filterFormControl(key).setValue(value);
-    settle();
-  }
-
-  it('opens without optional configuration, selects once, closes, and marks touched', fakeAsync(() => {
-    mount();
-    const changes = jasmine.createSpy('changes');
-    host.control.valueChanges.subscribe(changes);
-    open();
-    expect(panel.querySelectorAll('tr[mat-row]').length).toBe(4);
-    clickRow(1);
-    expect(changes.calls.allArgs()).toEqual([[5]]);
-    expect(host.control.value).toBe(5);
+  it('writes without feedback and sends one change, touch and close on selection', async () => {
+    await render(2);
+    expect(await table.triggerText()).toContain('Ben');
+    host.control.setValue(0, {emitEvent: false});
+    expect(await table.triggerText()).toContain('Ana');
+    expect(changes).toEqual([]);
+    expect(host.control.touched).toBe(false);
+    await table.open();
+    expect(await table.rowIds(true)).toEqual(['0']);
+    await table.selectRow(2);
+    expect(host.control.value).toBe(1);
+    expect(changes).toEqual([1]);
+    expect(host.control.dirty).toBe(true);
     expect(host.control.touched).toBe(true);
-    expect(host.closed.calls.allArgs()).toEqual([[true]]);
-    expect(select.panelOpen).toBe(false);
-  }));
-
-  it('accepts programmatic writes, disable/enable and null resets without feedback', fakeAsync(() => {
-    host.nullLabel = 'Clear value';
-    host.control.setValue(5);
-    mount();
-    expect(table.completeRowList).toEqual([host.source.data[1]]);
-    host.control.disable();
-    select.open();
-    expect(select.panelOpen).toBe(false);
-    host.control.enable();
-    const changes = jasmine.createSpy('changes');
-    host.control.valueChanges.subscribe(changes);
-    host.control.setValue(7, {emitEvent: false});
-    settle();
-    expect(select.value).toBe(7);
-    expect(changes).not.toHaveBeenCalled();
-    open();
-    expect(panel.textContent).toContain('Clear value');
-    clickRow(0);
-    expect(host.control.value).toBeNull();
-    expect(table.completeRowList).toEqual([]);
-  }));
-
-  it('selects the keyboard-highlighted row in the displayed sort order', fakeAsync(() => {
-    host.sort = {active: 'score', direction: 'desc'};
-    mount();
-    const trigger = fixture.nativeElement.querySelector('mat-select');
-    function press(key: string, keyCode: number): void {
-      const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true});
-      Object.defineProperty(event, 'keyCode', {value: keyCode});
-      trigger.dispatchEvent(event);
-      settle();
-    }
-    press('Enter', 13);
-    expect(select.panelOpen).toBe(true);
-    expect(ids()).toEqual([5, 7, 9, 3]);
-    press('Home', 36);
-    press('ArrowDown', 40);
-    expect(table.tableActiveRow).toBe(1);
-    press('Enter', 13);
-    expect(host.control.value).toBe(7);
-    expect(select.panelOpen).toBe(false);
-  }));
-
-  it('keeps hidden selections through filtering without mutating earlier form values', fakeAsync(() => {
-    host.multiple = true;
-    host.control.setValue([3, 5, 7]);
-    mount();
-    open();
-    filter('score', 2);
-    expect(ids()).toEqual([7, 9]);
-    clickRow(1, 'mat-option');
-    const previous = host.control.value;
-    expect(previous).toEqual([3, 5, 7, 9]);
-    clickRow(0);
-    expect(host.control.value).toEqual([3, 5, 9]);
-    expect(previous).toEqual([3, 5, 7, 9]);
-    filter('score', '');
-    expect(ids()).toEqual([3, 5, 7, 9]);
-    expect(select.options.filter(option => option.selected).map(option => option.value)).toEqual([3, 5, 9]);
+    expect(host.closed).toEqual([true]);
+    expect(await table.isOpen()).toBe(false);
+    host.table.closePanel();
+    expect(host.closed).toEqual([true]);
     host.control.reset();
-    settle();
-    expect(table.completeRowList).toEqual([]);
-  }));
-
-  it('distinguishes numeric and string keys including when a row is hidden', fakeAsync(() => {
-    host.multiple = true;
-    host.source.data = [
-      {id: '3', name: 'hidden', score: 1},
-      {id: 3, name: 'visible', score: 2}
-    ];
-    host.control.setValue(['3', 3]);
-    mount();
-    open();
-    filter('score', 2);
-    clickRow(0);
-    expect(host.control.value).toEqual(['3']);
-  }));
-
-  it('removes the all option when an item is chosen and resets after the final deselection', fakeAsync(() => {
-    host.multiple = true;
-    host.reset = jasmine.createSpy('reset');
-    host.source.data.unshift({id: '', name: 'All', score: null});
-    host.control.setValue(['']);
-    mount();
-    open();
-    clickRow(1);
-    expect(host.control.value).toEqual([3]);
-    expect(host.reset).not.toHaveBeenCalled();
-    clickRow(1);
-    expect(host.reset).toHaveBeenCalledTimes(1);
-    clickRow(0);
-    expect(host.reset).toHaveBeenCalledTimes(2);
-  }));
-
-  it('allows clearing a multiple selection without a reset callback', fakeAsync(() => {
-    host.multiple = true;
-    host.control.setValue([3]);
-    mount();
-    open();
-    clickRow(0);
-    expect(host.control.value).toEqual([]);
-    expect(select.panelOpen).toBe(true);
-  }));
-
-  it('honors panel and search options while reserving multiple and form inputs', fakeAsync(() => {
-    host.search = true;
-    host.selectOptions = {placeholder: 'Pick one', panelClass: 'wide', multiple: true, formControl: 'ignored', open: null};
-    host.searchOptions = {placeholderLabel: 'Find', disableScrollToActiveOnOptionsChanged: true, clearSearchInput: false, writeValue: null};
-    host.control.setValue(3);
-    mount();
-    open();
-    expect(select.multiple).toBe(false);
-    expect(select.placeholder).toBe('Pick one');
-    expect(panel.querySelector('.wide.mat-select-search-table-panel')).toBeTruthy();
-    table.toggleOverallSearch();
-    settle();
-    expect(panel.querySelector('ngx-mat-select-search input[autocomplete="off"]').getAttribute('placeholder')).toBe('Find');
-    table.overallFilterControl.setValue('BET');
-    settle();
-    expect(ids()).toEqual([5, 7]);
-    table.overallFilterControl.setValue('10');
-    settle();
-    expect(ids()).toEqual([5]);
-    table.overallFilterControl.reset();
-    settle();
-    expect(ids().length).toBe(4);
-    table.toggleOverallSearch();
-    settle();
-    expect(table.overallSearchVisibleState).toBe(false);
-  }));
-
-  it('clears search and restores default sorting on reopen', fakeAsync(() => {
-    host.search = host.showSearch = true;
-    host.sort = {active: 'score', direction: 'desc'};
-    mount();
-    open();
-    expect(ids()).toEqual([5, 7, 9, 3]);
-    table.overallFilterControl.setValue('missing');
-    settle();
-    expect(ids()).toEqual([]);
-    select.close();
-    settle();
-    open();
-    expect(ids()).toEqual([5, 7, 9, 3]);
-    expect(table.overallFilterControl.value).toBe('');
-  }));
-
-  it('retains column filters and manual sorting when resets are disabled', fakeAsync(() => {
-    host.resetFilters = host.resetSort = false;
-    mount();
-    open();
-    filter('score', 2);
-    (panel.querySelectorAll('th')[1] as HTMLElement).click();
-    settle();
-    expect(ids()).toEqual([9, 7]);
-    select.close();
-    settle();
-    open();
-    expect(ids()).toEqual([9, 7]);
-    host.resetFilters = true;
-    settle();
-    expect(ids().length).toBe(4);
-  }));
-
-  it('debounces column updates and combines filters, including zero and blank values', fakeAsync(() => {
-    mount();
-    table.filterFormControl('name').setValue('Alpha');
-    tick(99);
-    expect(ids().length).toBe(4);
-    tick(1);
-    expect(ids()).toEqual([3]);
-    filter('score', 0);
-    expect(ids()).toEqual([3]);
-    filter('score', 2);
-    expect(ids()).toEqual([]);
-    filter('name', '   ');
-    expect(ids()).toEqual([7, 9]);
-    filter('score', null);
-    expect(ids()).toEqual([3, 5, 7, 9]);
-  }));
-
-  const comparisons: Array<[MatSelectTableFilter['comparator'], string, number[]]> = [
-    ['equals', 'alpha', []],
-    ['equals', 'Alpha', [3]],
-    ['equalsIgnoreCase', 'alpha', [3]],
-    ['contains', 'pha', [3, 5]],
-    ['containsIgnoreCase', 'BET', [5, 7]],
-    ['startsWith', 'Al', [3]],
-    ['startsWithIgnoreCase', 'AL', [3, 5]]
-  ];
-  comparisons.forEach(([comparator, value, expected]) => {
-    it('filters using ' + comparator + ' with "' + value + '"', fakeAsync(() => {
-      host.source.columns[0].filter.comparator = comparator;
-      mount();
-      filter('name', value);
-      expect(ids()).toEqual(expected);
-    }));
+    expect(await table.triggerText()).toContain('Pick a person');
   });
 
-  it('uses custom comparators before built-ins and skips disabled or removed columns', fakeAsync(() => {
-    host.source.columns[0].filter = {
-      type: 'string', comparator: 'equals',
-      comparatorFn: (name, names, row) => names.indexOf(name) >= 0 && row.id !== 3
-    };
-    host.source.columns[1].filter.enabled = false;
-    mount();
-    filter('score', 100);
-    filter('name', ['Alpha', 'Beta']);
-    expect(ids()).toEqual([7]);
-    filter('name', []);
-    expect(ids().length).toBe(4);
-    filter('unlisted', 'ignored');
-    expect(ids().length).toBe(4);
-  }));
+  it('prevents opening while disabled and closes on disable without a user touch', async () => {
+    host.control.disable();
+    await render();
+    expect(trigger.disabled).toBe(true);
+    host.table.open();
+    expect(await table.isOpen()).toBe(false);
+    host.control.enable({emitEvent: false});
+    await table.open();
+    expect(await table.isOpen()).toBe(true);
+    host.control.disable({emitEvent: false});
+    expect(await table.isOpen()).toBe(false);
+    expect(host.control.touched).toBe(false);
+    expect(changes).toEqual([]);
+  });
 
-  it('resolves a value after late data and observes edits without replacing array methods', fakeAsync(() => {
-    const source = host.source;
-    host.source = null;
-    host.control.setValue(5);
-    mount();
-    expect(table.completeRowList).toEqual([]);
-    host.source = source;
-    settle();
-    expect(table.completeRowList).toEqual([source.data[1]]);
-    expect(source.data.push).toBe(Array.prototype.push);
-    source.data.splice(0, 1);
-    source.data.push({id: 11, name: 'Delta', score: 12});
-    settle();
-    expect(ids()).toEqual([5, 7, 9, 11]);
-    host.source = {columns: source.columns, data: []};
-    settle();
-    expect(ids()).toEqual([]);
-    expect(table.completeRowList).toEqual([]);
-  }));
+  it('supports a synthetic null option in single mode', async () => {
+    host.nullLabel = 'No person';
+    await render(2);
+    await table.open();
+    expect(await table.rowIds()).toEqual(['null', '2', '0', '1']);
+    expect(element('tr.nmst-row').textContent).toContain('No person');
+    await table.selectRow(0);
+    expect(changes).toEqual([null]);
+    expect(await table.triggerText()).toContain('Pick a person');
+    expect(host.source.data.length).toBe(3);
+  });
 
-  it('renders custom text literally, with a function taking priority over a template', fakeAsync(() => {
-    host.control.setValue(3);
-    host.labelTemplate = '<b>${name}</b> ${unknown}';
-    mount();
-    expect(fixture.nativeElement.textContent).toContain('<b>Alpha</b>');
-    expect(fixture.nativeElement.querySelector('b')).toBeNull();
-    host.label = rows => 'Chosen ' + rows[0].score;
-    settle();
-    expect(fixture.nativeElement.textContent).toContain('Chosen 0');
-  }));
+  it('distinguishes numeric and string IDs and never mutates previous form values', async () => {
+    host.multiple = true;
+    host.nullLabel = 'No person';
+    host.source.data.push({id: '1', name: 'Leo', city: 'Paris'});
+    const initial = [1];
+    Object.freeze(initial);
+    await render(initial);
+    await table.open();
+    expect(await table.rowIds()).toEqual(['2', '0', '1', '1']);
+    expect(await table.rowIds(true)).toEqual(['1']);
+    await table.selectRow(3);
+    expect(host.control.value).toEqual([1, '1']);
+    await table.selectRow(2);
+    expect(host.control.value).toEqual(['1']);
+    expect(await table.triggerText()).toContain('Leo');
+    await table.selectRow(3);
+    expect(changes).toEqual([[1, '1'], ['1'], []]);
+    expect(initial).toEqual([1]);
+    expect(await table.isOpen()).toBe(true);
+    await table.close();
+    expect(host.control.touched).toBe(true);
+  });
 
-  it('falls back to IDs and sorts labels independently of the caller’s rows', fakeAsync(() => {
-    mount();
-    const data = host.source.data;
-    table.triggerLabelSort = {active: 'score', direction: 'desc'};
-    table.customTriggerLabelTemplate = '${missing}';
-    expect(table.simpleTriggerLabelFn(data)).toBe('5, 7, 9, 3');
-    expect(data.map(row => row.id)).toEqual([3, 5, 7, 9]);
-    table.triggerLabelSort = {active: 'score', direction: ''};
-    table.customTriggerLabelTemplate = ' ';
-    expect(table.simpleTriggerLabelFn(data)).toBe('3, 5, 7, 9');
-    table.triggerLabelSort = null;
-    expect(table.simpleTriggerLabelFn([null])).toBe('');
-  }));
+  it('resets exactly once after the last deselection or explicit empty-string action', async () => {
+    host.multiple = true;
+    const resets: MatSelectTableValue[] = [];
+    host.resetAction = () => resets.push(host.control.value);
+    host.source.data.push({id: '', name: 'Reset', city: ''});
+    await render([2]);
+    await table.open();
+    await table.selectRow(0);
+    await table.selectRow(1);
+    await table.selectRow(3);
+    expect(changes).toEqual([[], [0], []]);
+    expect(resets).toEqual([[], []]);
+  });
 
-  it('orders dates, numeric strings, text, missing values and the clear option', fakeAsync(() => {
-    mount();
-    const rows = (values: any[]) => values.map((value, id) => ({id, value}));
-    table.triggerLabelSort = {active: 'value', direction: 'asc'};
-    expect(table.simpleTriggerLabelFn(rows([new Date(5), new Date(1)]))).toBe('1, 0');
-    expect(table.simpleTriggerLabelFn(rows(['10', 9, 'x', null, 'a']))).toBe('3, 1, 0, 4, 2');
-    expect(table.simpleTriggerLabelFn(rows(['9007199254740993', '9007199254740992']))).toBe('1, 0');
-    table.triggerLabelSort.direction = 'desc';
-    expect(table.simpleTriggerLabelFn(rows(['z', 2, 'a', '10']))).toBe('0, 2, 3, 1');
-    expect(table.simpleTriggerLabelFn([{id: 5}, {id: null}, {id: 3}])).toBe('null, 5, 3');
-  }));
+  it('resolves values when data arrives, refreshes labels and leaves caller arrays intact', async () => {
+    const people = host.source.data;
+    host.source = {columns: host.source.columns, data: []};
+    await render(2);
+    host.source = {columns: host.source.columns, data: people};
+    await settle();
+    expect(await table.triggerText()).toContain('Ben');
+    expect(people.push).toBe(Array.prototype.push);
+    people.splice(0, 1, {id: 2, name: 'Lee', city: 'Rome'});
+    host.table.refresh();
+    expect(await table.triggerText()).toContain('Lee');
+    expect(changes).toEqual([]);
+    expect(host.control.value).toBe(2);
+  });
 
-  it('ignores clicks outside an option row and cancels delayed work on destroy', fakeAsync(() => {
-    mount();
-    open();
-    table.emulateMatOptionClick(new MouseEvent('click'));
-    const header = panel.querySelector('tr[mat-header-row]') as HTMLElement;
-    header.addEventListener('click', event => table.emulateMatOptionClick(event));
-    header.click();
-    expect(host.control.value).toBeNull();
-    table.filterFormControl('score').setValue(10);
+  it('honours label sorting and callback precedence without interpreting the result as HTML', async () => {
+    host.multiple = true;
+    host.labelSort = {active: 'name', direction: 'asc'};
+    await render([2, 1]);
+    expect(await table.triggerText()).toContain('Ada, Ben');
+    host.labelFn = rows => '<strong>' + rows.length + '</strong>';
+    await settle();
+    expect(trigger.textContent).toContain('<strong>2</strong>');
+    expect(trigger.querySelector('strong')).toBeNull();
+    expect(host.control.value).toEqual([2, 1]);
+  });
+
+  // Waiting for an observed result also works in zoneless TestBed, where RxJS
+  // debounce timers are not pending Angular tasks.
+  async function waitForRows(count: number): Promise<void> {
+    const deadline = Date.now() + 2000;
+    do {
+      await settle();
+      if (panel().querySelectorAll('tr.nmst-row').length === count) { return; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < deadline);
+    throw new Error('Expected ' + count + ' rows, got ' + (await table.rowIds()).join(', '));
+  }
+
+  it('filters by multiple columns without dropping a hidden selection and resets on reopen', async () => {
+    host.multiple = true;
+    await render([2]);
+    await table.open();
+    typeIn('.nmst-filter[data-column="name"]', 'a');
+    typeIn('.nmst-filter[data-column="id"]', '0');
+    await waitForRows(1);
+    expect(await table.rowIds()).toEqual(['0']);
+    await table.selectRow(0);
+    expect(changes).toEqual([[2, 0]]);
+    await table.close();
+    await table.open();
+    expect(await table.rowIds(true)).toEqual(['2', '0']);
+    expect(element<HTMLInputElement>('.nmst-filter[data-column="name"]').value).toBe('');
+  });
+
+  it('searches the whole table, shows a custom empty state and switches to column filters', async () => {
+    host.searchEnabled = true;
+    await render();
+    await table.open();
+    const input = element<HTMLInputElement>('.nmst-search');
+    expect(input.placeholder).toBe('Find');
+    expect(document.activeElement).toBe(input);
+    typeIn('.nmst-search', 'Z');
+    typeIn('.nmst-search', 'rIs');
+    await waitForRows(1);
+    expect(await table.rowIds()).toEqual(['1']);
+    typeIn('.nmst-search', 'unknown');
+    await waitForRows(0);
+    expect(element('.nmst-empty').textContent).toContain('No matches');
+    await table.clearSearch();
+    await waitForRows(3);
+    expect(input.value).toBe('');
+    await table.toggleSearch();
+    expect(element('.nmst-filter[data-column="name"]')).toBeTruthy();
+    typeIn('.nmst-filter[data-column="name"]', 'an');
+    await waitForRows(1);
+    expect(await table.rowIds()).toEqual(['0']);
+    await table.toggleSearch();
+    await waitForRows(3);
+    expect(element<HTMLInputElement>('.nmst-search').value).toBe('');
+    expect(changes).toEqual([]);
+  });
+
+  it('preserves sorting and filters when requested, then drops removed column filters', async () => {
+    host.resetSort = false;
+    host.resetFilters = false;
+    host.searchEnabled = true;
+    host.searchVisible = false;
+    await render();
+    await table.open();
+    typeIn('.nmst-filter[data-column="name"]', 'a');
+    await waitForRows(2);
+    await table.sortBy('name');
+    expect(await table.rowIds()).toEqual(['1', '0']);
+    await table.close();
+    await table.open();
+    expect(await table.rowIds()).toEqual(['1', '0']);
+    host.source = {columns: host.source.columns.slice(0, 1), data: host.source.data};
+    await waitForRows(3);
+    expect(panel().querySelector('.nmst-filter[data-column="name"]')).toBeNull();
+  });
+
+  it('resets manual sort to the default direction without writing to frozen inputs', async () => {
+    host.defaultSort = {active: 'name', direction: 'asc'};
+    Object.freeze(host.source.data);
+    host.source.data.forEach(row => Object.freeze(row));
+    await render();
+    await table.open();
+    expect(await table.rowIds()).toEqual(['1', '0', '2']);
+    await table.sortBy('name');
+    expect(await table.rowIds()).toEqual(['2', '0', '1']);
+    await table.close();
+    await table.open();
+    expect(await table.rowIds()).toEqual(['1', '0', '2']);
+    expect(host.defaultSort.direction).toBe('asc');
+    expect(changes).toEqual([]);
+  });
+
+  it('ignores arbitrary configuration keys and keeps control ownership with the form', async () => {
+    host.config = {
+      placeholder: 'Choose', panelClass: ['customer-panel'], ariaLabel: 'People', required: true,
+      multiple: true, formControl: new FormControl(), open: null, writeValue: null
+    } as MatSelectTableConfig;
+    await render();
+    expect(trigger.getAttribute('aria-label')).toBe('People');
+    expect(await table.triggerText()).toContain('Choose');
+    await table.open();
+    expect(panel().closest('.customer-panel')).toBeTruthy();
+    await table.selectRow(0);
+    expect(changes).toEqual([2]);
+  });
+
+  it('removes the dialog and pending listeners on destroy while filtering', async () => {
+    await render();
+    await table.open();
+    const dialog = panel();
+    typeIn('.nmst-filter[data-column="name"]', 'Ada');
     fixture.destroy();
-    tick(300);
-    flush();
-    expect(ids()).toEqual([3, 5, 7, 9]);
-  }));
+    expect(document.body.contains(dialog)).toBe(false);
+    expect(changes).toEqual([]);
+    expect(host.closed).toEqual([]);
+  });
+
+  it('tracks the selected row, clamps keyboard movement and selects with Enter', async () => {
+    await render(0);
+    trigger.focus();
+    await key(trigger, 'ArrowDown');
+    const active = () => element('tr.nmst-row[tabindex="0"]');
+    expect(document.activeElement).toBe(active());
+    expect(active().getAttribute('data-id')).toBe('0');
+    await key(active(), 'Home');
+    await key(active(), 'ArrowUp');
+    expect(active().getAttribute('data-id')).toBe('2');
+    await key(active(), 'End');
+    await key(active(), 'ArrowDown');
+    expect(active().getAttribute('data-id')).toBe('1');
+    await key(active(), 'ArrowUp');
+    await key(active(), 'ArrowDown');
+    await key(active(), 'Enter');
+    expect(changes).toEqual([1]);
+    expect(document.activeElement).toBe(trigger);
+    expect(await table.isOpen()).toBe(false);
+  });
+
+  it('lets search hand focus to rows, ignores repeated keys and closes on Escape', async () => {
+    host.multiple = true;
+    host.searchEnabled = true;
+    host.search = {preventHomeEndKeyPropagation: true, disableScrollToActiveOnOptionsChanged: true};
+    await render([0]);
+    await key(trigger, 'ArrowUp');
+    const search = element('.nmst-search');
+    await key(search, 'Home');
+    await key(search, 'End');
+    expect(document.activeElement).toBe(search);
+    await key(search, 'ArrowDown');
+    const row = element('tr.nmst-row');
+    expect(document.activeElement).toBe(row);
+    row.dispatchEvent(new KeyboardEvent('keydown', {key: ' ', repeat: true, bubbles: true}));
+    await key(row, 'Tab');
+    expect(changes).toEqual([]);
+    await key(row, ' ');
+    expect(changes).toEqual([[0, 2]]);
+    expect(await table.isOpen()).toBe(true);
+    await key(row, 'Escape');
+    expect(document.activeElement).toBe(trigger);
+    expect(host.closed).toEqual([true]);
+  });
+
+  it('allows initial row focus instead of search and closes via the backdrop without changes', async () => {
+    host.searchEnabled = true;
+    host.search = {disableInitialFocus: true};
+    await render(1);
+    await table.open();
+    expect(document.activeElement).toBe(element('tr.nmst-row[aria-selected="true"]'));
+    const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-backdrop');
+    if (!backdrop) { throw new Error('Expected an overlay backdrop'); }
+    backdrop.click();
+    await settle();
+    expect(host.closed).toEqual([true]);
+    expect(host.control.touched).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    expect(changes).toEqual([]);
+  });
+
+  it('does not fire a change when the user reselects the current single value', async () => {
+    await render(2);
+    await table.open();
+    await table.selectRow(0);
+    expect(changes).toEqual([]);
+    expect(host.closed).toEqual([true]);
+    expect(host.control.dirty).toBe(false);
+  });
+
+  it('handles blur, live disabling through configuration and zero options', async () => {
+    host.source = {columns: [], data: []};
+    await render();
+    trigger.focus();
+    trigger.blur();
+    expect(host.control.touched).toBe(true);
+    host.control.markAsUntouched();
+    await table.open();
+    expect(await table.rowIds()).toEqual([]);
+    expect(document.activeElement).toBe(panel());
+    host.config = {disabled: true};
+    await settle();
+    expect(trigger.disabled).toBe(true);
+    expect(await table.isOpen()).toBe(false);
+    expect(host.control.touched).toBe(false);
+  });
+
+  it('tracks valid columns and select choices across input updates', async () => {
+    host.source.columns.push({key: 'city', name: 'Duplicate'}, {key: '_selection', name: 'Reserved'});
+    host.source.columns[2].filter = {type: 'select-multiple'};
+    host.source.data.push({id: 4, name: 'Cal', city: 'Rome'});
+    await render();
+    await table.open();
+    expect(host.table.tableColumns).toEqual(['_selection', 'id', 'name', 'city']);
+    expect(host.table.selectOptions.get('city')).toEqual(['Rome', 'Oslo', 'Paris']);
+    host.table.filterFormControl('city').setValue(['Rome', 'Oslo']);
+    await waitForRows(3);
+    expect(await table.rowIds()).toEqual(['2', '0', '4']);
+    host.source = {columns: host.source.columns.slice(0, 3), data: host.source.data.slice(0, 3)};
+    await waitForRows(2);
+    expect(await table.rowIds()).toEqual(['2', '0']);
+  });
+
+  it('supports changing modes without sending output during an input update', async () => {
+    host.multiple = true;
+    await render([2, 1]);
+    host.multiple = false;
+    host.nullLabel = 'None';
+    await settle();
+    expect(await table.triggerText()).toContain('Ben');
+    await table.open();
+    expect(await table.rowIds(true)).toEqual(['2']);
+    expect(changes).toEqual([]);
+  });
 });

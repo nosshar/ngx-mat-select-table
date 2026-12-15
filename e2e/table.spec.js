@@ -1,58 +1,91 @@
 const {test, expect} = require('@playwright/test');
 
 const value = page => page.getByTestId('selection').evaluate(el => JSON.parse(el.textContent));
-const trigger = page => page.locator('ngx-mat-select-table mat-select');
-const rows = page => page.locator('.mat-select-panel tr[mat-row]');
+const panel = page => page.locator('.nmst-panel');
+const rows = page => panel(page).locator('tr.nmst-row');
+const trigger = page => page.locator('.nmst-trigger');
 
 test.beforeEach(async ({page}) => {
-  page.errors = [];
-  page.on('pageerror', error => page.errors.push(error.message));
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => { if (msg.type() === 'error') { errors.push(msg.text()); } });
+  page.runtimeErrors = errors;
   await page.goto('/');
   await expect.poll(() => value(page)).toEqual([3, 5, 7]);
 });
-test.afterEach(({page}) => { expect(page.errors).toEqual([]); });
+test.afterEach(async ({page}) => { expect(page.runtimeErrors).toEqual([]); });
 
-test('retains the three hidden values when selecting a filtered record', async ({page}) => {
+test('selection survives filtering and sorting, including off-screen IDs', async ({page}) => {
   await trigger(page).click();
-  const address = page.locator('.mat-select-panel input[placeholder="Address"]');
-  await address.fill('Venice');
+  await expect(panel(page)).toHaveAttribute('role', 'dialog');
+  await expect(rows(page)).toHaveCount(9);
+  await panel(page).locator('input[data-column="address"]').fill('vEnIcE');
   await expect(rows(page)).toHaveCount(1);
-  await rows(page).first().getByText('Venice').click();
-  await address.clear();
+  await rows(page).first().click();
+  await panel(page).locator('input[data-column="address"]').clear();
   await expect(rows(page)).toHaveCount(9);
+  await panel(page).locator('.nmst-sort[data-column="name"]').click();
+  await expect(rows(page).first()).toHaveAttribute('data-id', '1');
+  await expect(panel(page).locator('tr[aria-selected=true]')).toHaveCount(4);
   await page.keyboard.press('Escape');
-  await expect.poll(async () => (await value(page)).sort()).toEqual([3, 5, 6, 7]);
+  await expect(trigger(page)).toBeFocused();
+  await expect.poll(() => value(page)).toEqual([3, 5, 7, 6]);
+  await page.getByTestId('reset').click();
+  await expect.poll(() => value(page)).toEqual([3, 5, 7]);
 });
 
-test('switches to single selection and selects the null option', async ({page}) => {
-  await page.getByTestId('multiple').locator('label').click();
-  await expect.poll(() => value(page)).toBeNull();
-  await trigger(page).click();
-  await page.getByText('Venice', {exact: true}).click();
-  await expect.poll(() => value(page)).toBe(6);
-  await trigger(page).click();
-  await page.getByText('No value selected', {exact: true}).click();
-  await expect.poll(() => value(page)).toBeNull();
-});
-
-test('opens from the keyboard on a small viewport', async ({page}) => {
-  await page.setViewportSize({width: 375, height: 720});
-  await trigger(page).press('Enter');
+test('keyboard navigation, search, empty state and focus containment', async ({page}) => {
+  await trigger(page).press('ArrowDown');
+  await expect(panel(page)).toBeVisible();
+  await page.locator('.nmst-toggle-search').click();
+  const input = page.locator('.nmst-search');
+  await expect(input).toBeFocused();
+  await input.fill('missing city');
+  await expect(page.locator('.nmst-empty')).toBeVisible();
+  await input.fill('washing');
+  await expect(rows(page)).toHaveCount(1);
+  await input.press('ArrowDown');
+  await expect(rows(page).first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => value(page)).toEqual([3, 5, 7, 8]);
+  await page.locator('.nmst-clear-search').click();
   await expect(rows(page)).toHaveCount(9);
-  await expect(page.locator('.mat-select-panel')).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect.poll(() => panel(page).evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
   await expect(trigger(page)).toBeFocused();
 });
 
+test('single selection and null on a narrow viewport', async ({page}) => {
+  await page.setViewportSize({width: 375, height: 720});
+  await page.getByTestId('multiple').uncheck();
+  await trigger(page).click();
+  const bounds = await panel(page).boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(-1);
+  expect(bounds.width + bounds.x).toBeLessThanOrEqual(376);
+  await rows(page).filter({hasText: 'Venice'}).click();
+  await expect.poll(() => value(page)).toBe(6);
+  await expect(panel(page)).toHaveCount(0);
+  await trigger(page).click();
+  await rows(page).filter({hasText: 'No value selected'}).click();
+  await expect.poll(() => value(page)).toBeNull();
+});
+
 for (const size of [100, 1000, 10000]) {
-  test('renders and filters ' + size + ' records', async ({page}) => {
+  test('renders, scrolls and filters ' + size + ' records', async ({page}) => {
     await page.getByTestId('rows').fill(String(size - 9));
     const start = Date.now();
     await trigger(page).click();
-    await expect(rows(page)).toHaveCount(size, {timeout: 60000});
-    await page.locator('.mat-select-panel input[placeholder="Identifier"]').fill(String(size));
+    await expect(rows(page)).toHaveCount(size, {timeout: 45000});
+    const scroller = panel(page).locator('.nmst-scroll');
+    await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(rows(page).last()).toBeInViewport();
+    await expect(panel(page).locator('th[data-column="id"] input')).toBeInViewport();
+    await panel(page).locator('input[data-column="id"]').fill(String(size));
     await expect(rows(page)).toHaveCount(1, {timeout: 30000});
-    await expect(rows(page).first()).toContainText(String(size));
+    await expect(rows(page).first()).toHaveAttribute('data-id', String(size));
     console.log(size, 'rows, render + filter (ms)', Date.now() - start);
+    await expect.poll(() => value(page)).toEqual([3, 5, 7]);
   });
 }

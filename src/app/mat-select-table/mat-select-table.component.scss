@@ -1,107 +1,212 @@
-@charset "utf-8";
-
-@import "../../../node_modules/@angular/material/theming";
-
-$rowHeight: 56px;
-$selectionCellWidth: 56px;
-
 :host {
   display: block;
-
-  /** Main MatSelect width (consume all given space) */
-  mat-form-field {
-    width: 100%;
-  }
-
 }
 
-::ng-deep .mat-select-panel.mat-select-search-table-panel {
-  overflow-x: auto !important;
+// Overlay content lives outside the host. Global custom properties can theme both.
+.nmst-trigger, .nmst-panel, .nmst-panel * {
+  box-sizing: border-box;
+}
 
-  .overall-search-toggle {
-    z-index: 102;
-    position: absolute;
-    left: 13px;
-    top: 17px;
-    cursor: pointer;
+.nmst-trigger, .nmst-icon {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+
+.nmst-trigger {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  text-align: start;
+  border-bottom: 1px solid currentColor;
+
+  &:disabled {
+    cursor: default;
+    opacity: .55;
   }
 
-  ngx-mat-select-search {
-    position: absolute;
-    z-index: 101;
-
-    &.hidden {
-      display: none;
-    }
-
-    .mat-select-search-inner {
-      height: $rowHeight;
-
-      .mat-select-search-input {
-        margin-left: 26px;
-        width: calc(100% - 26px);
-      }
-    }
-  }
-
-  table {
-    width: 100%;
-
-    tr {
-      cursor: pointer;
-      height: 48px;
-      max-height: 48px;
-
-      mat-option {
-        height: 48px;
-        max-height: 48px;
-      }
-
-      &.active {
-        background: rgba(0, 0, 0, 0.04);
-      }
-
-      td {
-        @include user-select(none);
-        border-bottom: 0 !important;
-        -webkit-box-shadow: inset 0px -1px 0px 0px rgba(0, 0, 0, 0.12);
-        -moz-box-shadow: inset 0px -1px 0px 0px rgba(0, 0, 0, 0.12);
-        box-shadow: inset 0px -1px 0px 0px rgba(0, 0, 0, 0.12);
-      }
-
-      th ::ng-deep .mat-sort-header-container {
-        height: $rowHeight - 1px;
-
-        mat-form-field .mat-form-field-infix {
-          width: initial;
-        }
-      }
-
-      /* MatSort default sorting opacity fix */
-      th[aria-sort] ::ng-deep .mat-sort-header-arrow {
-        opacity: 1 !important;
-      }
-
-      td, th {
-
-        mat-option {
-          background: transparent !important;
-        }
-
-        &.selection {
-          width: $selectionCellWidth;
-          padding: 0;
-          margin: 0;
-
-          &.hidden {
-            mat-option {
-              visibility: hidden;
-            }
-          }
-        }
-
-      }
-    }
+  &[aria-expanded=true] {
+    border-bottom-color: var(--nmst-accent, #3155ae);
+    box-shadow: 0 1px var(--nmst-accent, #3155ae);
   }
 }
 
+.nmst-value, .nmst-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nmst-placeholder { color: var(--nmst-muted, #586275); }
+.nmst-caret {
+  margin: 0 6px 0 12px;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top-color: currentColor;
+}
+
+.nmst-panel.mat-select-search-table-panel {
+  display: flex;
+  flex-direction: column;
+  width: 36rem;
+  max-width: calc(100vw - 24px);
+  max-height: 72vh;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--nmst-surface, #fff);
+  color: var(--nmst-ink, #202636);
+  font: 400 14px/1.45 Roboto, "Helvetica Neue", sans-serif;
+  border: 1px solid var(--nmst-border, #d8deea);
+  border-radius: 8px;
+  box-shadow: 0 6px 25px rgba(25, 34, 54, .2);
+}
+
+.nmst-toolbar, .nmst-status {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.nmst-toolbar {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--nmst-border, #d8deea);
+}
+
+.nmst-title {
+  margin: 0 8px;
+  font-weight: 500;
+}
+
+.nmst-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  color: var(--nmst-muted, #586275);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  &:hover, &[aria-pressed=true] {
+    background: var(--nmst-highlight, #edf2ff);
+    color: var(--nmst-accent, #3155ae);
+  }
+}
+
+.nmst-filter, .nmst-search {
+  border: 1px solid var(--nmst-border, #d8deea);
+  background: var(--nmst-surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.nmst-search {
+  min-width: 0;
+  flex: 1;
+  margin: 0 4px;
+}
+
+.nmst-filter {
+  width: 100%;
+  min-width: 7rem;
+  margin-top: 6px;
+}
+
+.nmst-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 100px;
+}
+
+.nmst-panel table {
+  width: 100%;
+  border-spacing: 0;
+  background: var(--nmst-surface, #fff);
+
+  th, td {
+    color: inherit;
+    padding: 10px 12px;
+    text-align: start;
+    border-bottom: 1px solid var(--nmst-border, #d8deea);
+  }
+
+  th {
+    background: var(--nmst-surface, #fff);
+    vertical-align: top;
+    font-weight: 500;
+  }
+
+  .nmst-indicator { width: 40px; padding: 8px 4px 8px 14px; }
+}
+
+.nmst-heading, .nmst-sort {
+  display: block;
+  line-height: 22px;
+}
+
+.nmst-row {
+  cursor: pointer;
+  height: 44px;
+  &:hover { background: var(--nmst-hover, #f5f7fb); }
+  &[aria-selected=true] { background: var(--nmst-highlight, #edf2ff); }
+}
+
+.nmst-check {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--nmst-muted, #586275);
+  border-radius: 3px;
+  &.nmst-single { border-radius: 50%; }
+}
+
+.nmst-row[aria-selected=true] .nmst-check {
+  background: var(--nmst-accent, #3155ae);
+  border-color: var(--nmst-accent, #3155ae);
+
+  &::after {
+    content: "";
+    display: block;
+    width: 4px;
+    height: 9px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    margin: 1px auto;
+    transform: rotate(45deg);
+  }
+}
+
+.nmst-trigger:focus, .nmst-panel :focus {
+  outline: 2px solid var(--nmst-accent, #3155ae);
+  outline-offset: -2px;
+}
+
+.nmst-status, .nmst-empty {
+  color: var(--nmst-muted, #586275);
+}
+.nmst-status {
+  justify-content: space-between;
+  padding: 8px 15px;
+  font-size: 12px;
+}
+.nmst-empty { text-align: center; padding: 24px 12px; }

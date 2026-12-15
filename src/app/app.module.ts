@@ -1,29 +1,13 @@
-import {BrowserModule} from '@angular/platform-browser';
 import {NgModule} from '@angular/core';
-import {AppComponent} from './app.component';
+import {BrowserModule} from '@angular/platform-browser';
 import {BrowserAnimationsModule} from '@angular/platform-browser/animations';
-import {NgxMatSelectTableModule} from './mat-select-table/ngx-mat-select-table.module';
 import {ReactiveFormsModule} from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatInputModule } from '@angular/material/input';
+import {NgxMatSelectTableModule} from './mat-select-table/public_api';
+import {AppComponent} from './app.component';
 
 @NgModule({
-  declarations: [
-    AppComponent
-  ],
-  imports: [
-    BrowserModule,
-    BrowserAnimationsModule,
-    ReactiveFormsModule,
-    NgxMatSelectTableModule,
-    MatInputModule,
-    MatCheckboxModule,
-    MatButtonModule
-  ],
-  entryComponents: [],
-  providers: [],
+  declarations: [AppComponent],
+  imports: [BrowserModule, BrowserAnimationsModule, ReactiveFormsModule, NgxMatSelectTableModule],
   bootstrap: [AppComponent]
 })
-export class AppModule {
-}
+export class AppModule {}
