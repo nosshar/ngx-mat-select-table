@@ -2,6 +2,12 @@
 
 The build and consumer had no reported vulnerabilities. Recheck both before a release.
 
+## GitHub verification
+
+The full workflow passed on [main](https://github.com/nosshar/ngx-mat-select-table/actions/runs/49510099882), [Angular 22](https://github.com/nosshar/ngx-mat-select-table/actions/runs/49510696054), [Angular 21](https://github.com/nosshar/ngx-mat-select-table/actions/runs/49510447739) and [Angular 8](https://github.com/nosshar/ngx-mat-select-table/actions/runs/49510943091). The other checkpoints were verified in the local container matrix. Use **Actions → Angular checks → Run workflow** and choose a branch to repeat its checks.
+
+An additional clean Angular 8 consumer installed the live `master` branch from GitHub and compiled the legacy import `ngx-mat-select-table/dist-lib`. Use `#master` or `#v8.0.0` in existing Git dependencies now that the default branch is `main`.
+
 ## Migration results · 15 December 2026
 
 All 15 checkpoints passed a clean install, lint, tests, production demo and library builds, and package checks in isolated Linux builds. The package check installed the resulting archive outside the workspace and compiled an Angular form with the real package and its peers. Angular 8 also passed this check for the Git package layout with the `/dist-lib` entry point. No registry publication is required.

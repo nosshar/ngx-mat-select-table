@@ -8,7 +8,15 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Move to a new TypeScript major with a compatible Angular compiler.
+    # Angular 22 requires TypeScript >=6.0 and <6.1.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
+      # The coverage provider requires an exact match with the Vitest runner.
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
       angular:
         patterns:
           - "@angular/*"
