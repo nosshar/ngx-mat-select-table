@@ -1,6 +1,6 @@
-# Angular 19 verification and security review
+# Angular 20 verification and security review
 
-This line is an archived migration checkpoint. Its compiler and builders require historical dependency ranges. Mixing incompatible major versions to remove a finding can break the build. Run old toolchains in disposable containers with trusted sources, no credentials and no public development server. Migrate to a maintained line for development and deployment. The application itself still pulls affected Angular core and common versions. Review the linked advisories against your use of templates, bindings and HTTP. Upgrading the application and its framework peers is required to clear these findings.
+This line is an archived migration checkpoint. Its compiler and builders require historical dependency ranges. Mixing incompatible major versions to remove a finding can break the build. Run old toolchains in disposable containers with trusted sources, no credentials and no public development server. Migrate to a maintained line for development and deployment. The consumer scan is clear, but high and critical findings remain in the workspace.
 
 ## Migration results · 15 December 2026
 
@@ -65,168 +65,49 @@ Use the branch-specific tools in [the version guide](README.md) and follow [the 
 - #10, #21, #24 and #29 proposed partial major upgrades. Each checkpoint instead moves Angular, Material, CDK, the compiler and its builder together. Angular 22 uses the CLI library builder and drops ng-packagr.
 - The browser library uses Angular, Material, CDK and RxJS peers. Consumers must check their actual application lockfiles, configuration and data flows. A clean demo audit cannot rule out vulnerabilities in an application.
 
-## Angular 19 consumer findings
+## Angular 20 consumer findings
 
-| Severity | Package | Affected range | Advisory or affected dependency |
-| --- | --- | --- | --- |
-| high | `@angular/common` | <=19.2.25 | `@angular/core`, [GHSA-48r7-hpm6-gfxm](https://github.com/advisories/GHSA-48r7-hpm6-gfxm), [GHSA-39pv-4j6c-2g6v](https://github.com/advisories/GHSA-39pv-4j6c-2g6v), [GHSA-jhpw-976m-542j](https://github.com/advisories/GHSA-jhpw-976m-542j), [GHSA-p297-fm68-3q8c](https://github.com/advisories/GHSA-p297-fm68-3q8c), [GHSA-jfgx-762w-99vr](https://github.com/advisories/GHSA-jfgx-762w-99vr) |
-| high | `@angular/core` | <=19.2.25 | [GHSA-rgjc-h3x7-9mwg](https://github.com/advisories/GHSA-rgjc-h3x7-9mwg), [GHSA-jj27-h5hq-8x99](https://github.com/advisories/GHSA-jj27-h5hq-8x99), [GHSA-hh8m-fm6v-7cvg](https://github.com/advisories/GHSA-hh8m-fm6v-7cvg) |
-| moderate | `@angular/animations` | <=19.2.25 | `@angular/common`, `@angular/core` |
-| moderate | `@angular/forms` | <=19.2.25 | `@angular/common`, `@angular/core`, `@angular/platform-browser` |
-| moderate | `@angular/platform-browser` | <=19.2.25 | `@angular/animations`, `@angular/common`, `@angular/core` |
-| moderate | `ngx-mat-select-table` |  | `@angular/common`, `@angular/core`, `@angular/forms` |
+No reported packages in this snapshot.
 
-## Angular 19 workspace findings
+## Angular 20 workspace findings
 
 The Windows inventory includes affected parent packages. A dependency name in the last column links a parent to the package causing its finding. Advisory links describe the conditions for the underlying issue.
 
 | Severity | Package | Affected range | Advisory or affected dependency |
 | --- | --- | --- | --- |
-| critical | `piscina` |  | [GHSA-x9g3-xrwr-cwfg](https://github.com/advisories/GHSA-x9g3-xrwr-cwfg), [GHSA-67c8-pqhq-4rmx](https://github.com/advisories/GHSA-67c8-pqhq-4rmx) |
-| critical | `tar` |  | [GHSA-34x7-hfp2-rc4v](https://github.com/advisories/GHSA-34x7-hfp2-rc4v), [GHSA-8qq5-rm4j-mr97](https://github.com/advisories/GHSA-8qq5-rm4j-mr97), [GHSA-83g3-92jg-28cx](https://github.com/advisories/GHSA-83g3-92jg-28cx), [GHSA-qffp-2rhf-9h96](https://github.com/advisories/GHSA-qffp-2rhf-9h96), [GHSA-9ppj-qmqm-q256](https://github.com/advisories/GHSA-9ppj-qmqm-q256), [GHSA-r6q2-hw4h-h46w](https://github.com/advisories/GHSA-r6q2-hw4h-h46w), [GHSA-vmf3-w455-68vh](https://github.com/advisories/GHSA-vmf3-w455-68vh), [GHSA-w8wr-v893-vjvp](https://github.com/advisories/GHSA-w8wr-v893-vjvp), [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-8x88-c5mf-7j5w](https://github.com/advisories/GHSA-8x88-c5mf-7j5w), [GHSA-gvwx-54wh-qm9j](https://github.com/advisories/GHSA-gvwx-54wh-qm9j), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m), [GHSA-25mm-r35j-6hgm](https://github.com/advisories/GHSA-25mm-r35j-6hgm), [GHSA-mhqm-9wj8-w7r4](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4), [GHSA-jmj2-9c5q-vw73](https://github.com/advisories/GHSA-jmj2-9c5q-vw73), [GHSA-hqgx-p3r3-2cfg](https://github.com/advisories/GHSA-hqgx-p3r3-2cfg), [GHSA-gvrf-jx37-rjv5](https://github.com/advisories/GHSA-gvrf-jx37-rjv5), [GHSA-6wwr-g865-f46r](https://github.com/advisories/GHSA-6wwr-g865-f46r), [GHSA-4pf9-5fpx-xmr6](https://github.com/advisories/GHSA-4pf9-5fpx-xmr6), [GHSA-3wwj-8j6r-q339](https://github.com/advisories/GHSA-3wwj-8j6r-q339), [GHSA-98v3-7xjr-fg83](https://github.com/advisories/GHSA-98v3-7xjr-fg83), [GHSA-wpwg-r92p-fjjh](https://github.com/advisories/GHSA-wpwg-r92p-fjjh), [GHSA-rgjp-p5j7-w36x](https://github.com/advisories/GHSA-rgjp-p5j7-w36x), [GHSA-qv2w-fc3h-pm27](https://github.com/advisories/GHSA-qv2w-fc3h-pm27), [GHSA-p96f-8xj2-g85p](https://github.com/advisories/GHSA-p96f-8xj2-g85p), [GHSA-mpg7-vg3p-wc3m](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m), [GHSA-ffhw-4r4q-5cwv](https://github.com/advisories/GHSA-ffhw-4r4q-5cwv), [GHSA-7c32-79xj-j3jp](https://github.com/advisories/GHSA-7c32-79xj-j3jp), [GHSA-72fp-85cc-g945](https://github.com/advisories/GHSA-72fp-85cc-g945), [GHSA-xm6h-2993-3ch9](https://github.com/advisories/GHSA-xm6h-2993-3ch9), [GHSA-9hmx-4f52-v64x](https://github.com/advisories/GHSA-9hmx-4f52-v64x), [GHSA-9239-v992-p74f](https://github.com/advisories/GHSA-9239-v992-p74f), [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) |
 | critical | `websocket-driver` |  | [GHSA-c4gv-fww2-jp3r](https://github.com/advisories/GHSA-c4gv-fww2-jp3r), [GHSA-v36f-rjg3-3v46](https://github.com/advisories/GHSA-v36f-rjg3-3v46), [GHSA-9g4r-f5gq-qjrr](https://github.com/advisories/GHSA-9g4r-f5gq-qjrr), [GHSA-7487-9gcw-9w8w](https://github.com/advisories/GHSA-7487-9gcw-9w8w), [GHSA-v674-7268-hvqh](https://github.com/advisories/GHSA-v674-7268-hvqh), [GHSA-j7r2-xppq-m353](https://github.com/advisories/GHSA-j7r2-xppq-m353), [GHSA-mxfr-rg9v-vp3c](https://github.com/advisories/GHSA-mxfr-rg9v-vp3c), [GHSA-pgmr-8h6h-x8vv](https://github.com/advisories/GHSA-pgmr-8h6h-x8vv) |
-| high | `@angular-devkit/build-angular` |  | `@angular-devkit/build-webpack`, `@angular/build`, `@angular/compiler-cli`, `@babel/core`, `@babel/plugin-transform-async-generator-functions`, `@babel/plugin-transform-async-to-generator`, `@babel/plugin-transform-runtime`, `@babel/preset-env`, `@ngtools/webpack`, `@vitejs/plugin-basic-ssl`, `autoprefixer`, `babel-loader`, `copy-webpack-plugin`, `css-loader`, `esbuild`, `http-proxy-middleware`, `istanbul-lib-instrument`, `karma`, `less-loader`, `mini-css-extract-plugin`, `ng-packagr`, `piscina`, `postcss`, `postcss-loader`, `resolve-url-loader`, `sass-loader`, `source-map-loader`, `terser`, `webpack`, `webpack-dev-middleware`, `webpack-dev-server`, `webpack-subresource-integrity` |
-| high | `@angular/build` |  | `@angular/compiler`, `@angular/compiler-cli`, `@babel/core`, `@babel/plugin-syntax-import-attributes`, `@vitejs/plugin-basic-ssl`, `beasties`, `esbuild`, `istanbul-lib-instrument`, `karma`, `ng-packagr`, `piscina`, `postcss`, `vite` |
 | high | `@angular/cli` |  | `pacote` |
-| high | `@angular/common` |  | `@angular/core`, [GHSA-48r7-hpm6-gfxm](https://github.com/advisories/GHSA-48r7-hpm6-gfxm), [GHSA-39pv-4j6c-2g6v](https://github.com/advisories/GHSA-39pv-4j6c-2g6v), [GHSA-jhpw-976m-542j](https://github.com/advisories/GHSA-jhpw-976m-542j), [GHSA-p297-fm68-3q8c](https://github.com/advisories/GHSA-p297-fm68-3q8c), [GHSA-jfgx-762w-99vr](https://github.com/advisories/GHSA-jfgx-762w-99vr) |
-| high | `@angular/compiler` |  | [GHSA-58w9-8g37-x9v5](https://github.com/advisories/GHSA-58w9-8g37-x9v5), [GHSA-jj27-h5hq-8x99](https://github.com/advisories/GHSA-jj27-h5hq-8x99), [GHSA-hh8m-fm6v-7cvg](https://github.com/advisories/GHSA-hh8m-fm6v-7cvg) |
-| high | `@angular/core` |  | [GHSA-rgjc-h3x7-9mwg](https://github.com/advisories/GHSA-rgjc-h3x7-9mwg), [GHSA-jj27-h5hq-8x99](https://github.com/advisories/GHSA-jj27-h5hq-8x99), [GHSA-hh8m-fm6v-7cvg](https://github.com/advisories/GHSA-hh8m-fm6v-7cvg) |
 | high | `@npmcli/run-script` |  | `@npmcli/package-json`, `node-gyp` |
-| high | `cacache` |  | `glob`, `tar` |
 | high | `faye-websocket` |  | `websocket-driver` |
-| high | `http-proxy-middleware` |  | [GHSA-gcq2-9pq2-cxqm](https://github.com/advisories/GHSA-gcq2-9pq2-cxqm), [GHSA-64mm-vxmg-q3vj](https://github.com/advisories/GHSA-64mm-vxmg-q3vj), [GHSA-vp89-2qrg-8fwc](https://github.com/advisories/GHSA-vp89-2qrg-8fwc), [GHSA-hvp5-3mrg-q5hg](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg) |
-| high | `ng-packagr` |  | `@angular/compiler-cli`, `piscina`, `postcss` |
-| high | `node-gyp` |  | `make-fetch-happen`, `tar` |
-| high | `pacote` |  | `@npmcli/package-json`, `@npmcli/run-script`, [GHSA-w4pp-8pjf-rmxw](https://github.com/advisories/GHSA-w4pp-8pjf-rmxw), `cacache`, `npm-packlist`, `npm-registry-fetch`, `sigstore`, `tar` |
-| high | `postcss` |  | [GHSA-fxqj-rqcc-2cmp](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp), [GHSA-r28c-9q8g-f849](https://github.com/advisories/GHSA-r28c-9q8g-f849) |
-| high | `serialize-javascript` |  | [GHSA-5c6j-r48x-rmvq](https://github.com/advisories/GHSA-5c6j-r48x-rmvq), [GHSA-qj8w-gfj5-8c6v](https://github.com/advisories/GHSA-qj8w-gfj5-8c6v), [GHSA-m5mm-p8h7-m29v](https://github.com/advisories/GHSA-m5mm-p8h7-m29v) |
-| high | `sigstore` |  | `@sigstore/core`, `@sigstore/sign`, `@sigstore/tuf`, `@sigstore/verify`, [GHSA-52v5-jr5w-gjxr](https://github.com/advisories/GHSA-52v5-jr5w-gjxr) |
+| high | `http-proxy-middleware` |  | [GHSA-vp89-2qrg-8fwc](https://github.com/advisories/GHSA-vp89-2qrg-8fwc), [GHSA-hvp5-3mrg-q5hg](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg) |
+| high | `node-gyp` |  | `tar` |
+| high | `pacote` |  | `@npmcli/package-json`, `@npmcli/run-script`, `cacache`, `npm-packlist`, `npm-registry-fetch`, `sigstore`, `tar` |
 | high | `sockjs` |  | `faye-websocket`, `uuid`, `websocket-driver` |
-| high | `vite` |  | [GHSA-v6wh-96g9-6wx3](https://github.com/advisories/GHSA-v6wh-96g9-6wx3), [GHSA-698v-4r3x-3vcv](https://github.com/advisories/GHSA-698v-4r3x-3vcv), [GHSA-r825-w8mm-5pxw](https://github.com/advisories/GHSA-r825-w8mm-5pxw), [GHSA-587h-7wmj-h5pm](https://github.com/advisories/GHSA-587h-7wmj-h5pm), [GHSA-9jrq-w75r-8gcw](https://github.com/advisories/GHSA-9jrq-w75r-8gcw), [GHSA-rq7h-c2jc-7f22](https://github.com/advisories/GHSA-rq7h-c2jc-7f22), [GHSA-fx2h-pf6j-xcff](https://github.com/advisories/GHSA-fx2h-pf6j-xcff), `postcss`, `terser` |
-| high | `webpack-dev-middleware` |  | [GHSA-g84c-rxfj-3j2c](https://github.com/advisories/GHSA-g84c-rxfj-3j2c), `schema-utils`, `webpack` |
-| high | `webpack-dev-server` |  | [GHSA-79cf-xcqc-c78w](https://github.com/advisories/GHSA-79cf-xcqc-c78w), [GHSA-mx8g-39q3-5c79](https://github.com/advisories/GHSA-mx8g-39q3-5c79), [GHSA-f5vj-f2hx-8m93](https://github.com/advisories/GHSA-f5vj-f2hx-8m93), [GHSA-m28w-2pqf-7qgj](https://github.com/advisories/GHSA-m28w-2pqf-7qgj), `schema-utils`, `sockjs`, `webpack`, `webpack-dev-middleware` |
-| moderate | `@angular-devkit/build-webpack` |  | `webpack`, `webpack-dev-server` |
-| moderate | `@angular/animations` |  | `@angular/common`, `@angular/core` |
-| moderate | `@angular/cdk` |  | `@angular/common`, `@angular/core` |
-| moderate | `@angular/compiler-cli` |  | `@angular/compiler`, `@babel/core` |
-| moderate | `@angular/forms` |  | `@angular/common`, `@angular/core`, `@angular/platform-browser` |
-| moderate | `@angular/material` |  | `@angular/cdk`, `@angular/common`, `@angular/core`, `@angular/forms`, `@angular/platform-browser` |
-| moderate | `@angular/platform-browser` |  | `@angular/animations`, `@angular/common`, `@angular/core` |
-| moderate | `@angular/platform-browser-dynamic` |  | `@angular/common`, `@angular/compiler`, `@angular/core`, `@angular/platform-browser` |
-| moderate | `@ngtools/webpack` |  | `@angular/compiler-cli`, `webpack` |
+| high | `tar` |  | [GHSA-25mm-r35j-6hgm](https://github.com/advisories/GHSA-25mm-r35j-6hgm), [GHSA-mhqm-9wj8-w7r4](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4), [GHSA-jmj2-9c5q-vw73](https://github.com/advisories/GHSA-jmj2-9c5q-vw73), [GHSA-hqgx-p3r3-2cfg](https://github.com/advisories/GHSA-hqgx-p3r3-2cfg), [GHSA-gvrf-jx37-rjv5](https://github.com/advisories/GHSA-gvrf-jx37-rjv5), [GHSA-6wwr-g865-f46r](https://github.com/advisories/GHSA-6wwr-g865-f46r), [GHSA-4pf9-5fpx-xmr6](https://github.com/advisories/GHSA-4pf9-5fpx-xmr6), [GHSA-3wwj-8j6r-q339](https://github.com/advisories/GHSA-3wwj-8j6r-q339), [GHSA-98v3-7xjr-fg83](https://github.com/advisories/GHSA-98v3-7xjr-fg83), [GHSA-wpwg-r92p-fjjh](https://github.com/advisories/GHSA-wpwg-r92p-fjjh), [GHSA-rgjp-p5j7-w36x](https://github.com/advisories/GHSA-rgjp-p5j7-w36x), [GHSA-qv2w-fc3h-pm27](https://github.com/advisories/GHSA-qv2w-fc3h-pm27), [GHSA-p96f-8xj2-g85p](https://github.com/advisories/GHSA-p96f-8xj2-g85p), [GHSA-mpg7-vg3p-wc3m](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m), [GHSA-ffhw-4r4q-5cwv](https://github.com/advisories/GHSA-ffhw-4r4q-5cwv), [GHSA-7c32-79xj-j3jp](https://github.com/advisories/GHSA-7c32-79xj-j3jp), [GHSA-72fp-85cc-g945](https://github.com/advisories/GHSA-72fp-85cc-g945), [GHSA-xm6h-2993-3ch9](https://github.com/advisories/GHSA-xm6h-2993-3ch9), [GHSA-9hmx-4f52-v64x](https://github.com/advisories/GHSA-9hmx-4f52-v64x), [GHSA-9239-v992-p74f](https://github.com/advisories/GHSA-9239-v992-p74f), [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) |
+| moderate | `@angular-devkit/build-angular` |  | `@angular-devkit/build-webpack`, `@angular/build`, `http-proxy-middleware`, `karma`, `terser`, `webpack-dev-server` |
+| moderate | `@angular-devkit/build-webpack` |  | `webpack-dev-server` |
+| moderate | `@angular/build` |  | `@vitejs/plugin-basic-ssl`, `beasties`, `karma`, `vite` |
 | moderate | `@npmcli/package-json` |  | `glob` |
-| moderate | `@sigstore/core` |  | [GHSA-jfc7-64v2-mr8c](https://github.com/advisories/GHSA-jfc7-64v2-mr8c) |
-| moderate | `@sigstore/sign` |  | `@sigstore/core`, `make-fetch-happen` |
+| moderate | `@sigstore/sign` |  | `make-fetch-happen` |
 | moderate | `@sigstore/tuf` |  | `tuf-js` |
-| moderate | `@sigstore/verify` |  | `@sigstore/core` |
 | moderate | `@tufjs/models` |  | `minimatch` |
 | moderate | `@vitejs/plugin-basic-ssl` |  | `vite` |
-| moderate | `autoprefixer` |  | `postcss` |
-| moderate | `babel-loader` |  | `@babel/core`, `schema-utils`, `webpack` |
-| moderate | `beasties` |  | `css-select`, `css-what`, `postcss` |
-| moderate | `copy-webpack-plugin` |  | `schema-utils`, `serialize-javascript`, `webpack` |
-| moderate | `css-loader` |  | `icss-utils`, `postcss`, `postcss-modules-extract-imports`, `postcss-modules-local-by-default`, `postcss-modules-scope`, `postcss-modules-values`, `webpack` |
+| moderate | `beasties` |  | `css-select`, `css-what` |
+| moderate | `cacache` |  | `glob` |
 | moderate | `css-select` |  | `css-what` |
 | moderate | `css-what` |  | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) |
-| moderate | `glob` |  | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), `minimatch` |
-| moderate | `icss-utils` |  | `postcss` |
+| moderate | `glob` |  | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), `minimatch` |
 | moderate | `ignore-walk` |  | `minimatch` |
 | moderate | `karma` |  | `glob`, `rimraf` |
 | moderate | `karma-jasmine` |  | `karma` |
-| moderate | `less-loader` |  | `webpack` |
 | moderate | `make-fetch-happen` |  | `cacache` |
-| moderate | `mini-css-extract-plugin` |  | `schema-utils`, `webpack` |
 | moderate | `minimatch` |  | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
 | moderate | `npm-packlist` |  | `ignore-walk` |
 | moderate | `npm-registry-fetch` |  | `make-fetch-happen` |
-| moderate | `postcss-loader` |  | `postcss`, `webpack` |
-| moderate | `postcss-modules-extract-imports` |  | `postcss` |
-| moderate | `postcss-modules-local-by-default` |  | `icss-utils`, `postcss` |
-| moderate | `postcss-modules-scope` |  | `postcss` |
-| moderate | `postcss-modules-values` |  | `icss-utils`, `postcss` |
-| moderate | `resolve-url-loader` |  | `postcss` |
 | moderate | `rimraf` |  | `glob` |
-| moderate | `sass-loader` |  | `webpack` |
-| moderate | `schema-utils` |  | `webpack` |
-| moderate | `source-map-loader` |  | `webpack` |
+| moderate | `sigstore` |  | `@sigstore/sign`, `@sigstore/tuf` |
 | moderate | `terser` |  | [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) |
-| moderate | `terser-webpack-plugin` |  | `schema-utils`, `terser`, `webpack` |
 | moderate | `tuf-js` |  | `@tufjs/models`, `make-fetch-happen` |
 | moderate | `uuid` |  | [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) |
-| moderate | `webpack` |  | `schema-utils`, `terser-webpack-plugin` |
-| moderate | `webpack-subresource-integrity` |  | `webpack` |
-| low | `@babel/core` |  | `@babel/helper-module-transforms`, [GHSA-4x5r-pxfx-6jf8](https://github.com/advisories/GHSA-4x5r-pxfx-6jf8) |
-| low | `@babel/helper-create-class-features-plugin` |  | `@babel/core`, `@babel/helper-replace-supers` |
-| low | `@babel/helper-create-regexp-features-plugin` |  | `@babel/core` |
-| low | `@babel/helper-define-polyfill-provider` |  | `@babel/core` |
-| low | `@babel/helper-module-transforms` |  | `@babel/core` |
-| low | `@babel/helper-remap-async-to-generator` |  | `@babel/core` |
-| low | `@babel/helper-replace-supers` |  | `@babel/core` |
-| low | `@babel/plugin-bugfix-firefox-class-in-computed-class-key` |  | `@babel/core` |
-| low | `@babel/plugin-bugfix-safari-class-field-initializer-scope` |  | `@babel/core` |
-| low | `@babel/plugin-bugfix-safari-id-destructuring-collision-in-function-expression` |  | `@babel/core` |
-| low | `@babel/plugin-bugfix-v8-spread-parameters-in-optional-chaining` |  | `@babel/core`, `@babel/plugin-transform-optional-chaining` |
-| low | `@babel/plugin-bugfix-v8-static-class-fields-redefine-readonly` |  | `@babel/core` |
-| low | `@babel/plugin-proposal-private-property-in-object` |  | `@babel/core` |
-| low | `@babel/plugin-syntax-import-assertions` |  | `@babel/core` |
-| low | `@babel/plugin-syntax-import-attributes` |  | `@babel/core` |
-| low | `@babel/plugin-syntax-unicode-sets-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-arrow-functions` |  | `@babel/core` |
-| low | `@babel/plugin-transform-async-generator-functions` |  | `@babel/core`, `@babel/helper-remap-async-to-generator` |
-| low | `@babel/plugin-transform-async-to-generator` |  | `@babel/core`, `@babel/helper-remap-async-to-generator` |
-| low | `@babel/plugin-transform-block-scoped-functions` |  | `@babel/core` |
-| low | `@babel/plugin-transform-block-scoping` |  | `@babel/core` |
-| low | `@babel/plugin-transform-class-properties` |  | `@babel/core`, `@babel/helper-create-class-features-plugin` |
-| low | `@babel/plugin-transform-class-static-block` |  | `@babel/core`, `@babel/helper-create-class-features-plugin` |
-| low | `@babel/plugin-transform-classes` |  | `@babel/core`, `@babel/helper-replace-supers` |
-| low | `@babel/plugin-transform-computed-properties` |  | `@babel/core` |
-| low | `@babel/plugin-transform-destructuring` |  | `@babel/core` |
-| low | `@babel/plugin-transform-dotall-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-duplicate-keys` |  | `@babel/core` |
-| low | `@babel/plugin-transform-duplicate-named-capturing-groups-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-dynamic-import` |  | `@babel/core` |
-| low | `@babel/plugin-transform-exponentiation-operator` |  | `@babel/core` |
-| low | `@babel/plugin-transform-export-namespace-from` |  | `@babel/core` |
-| low | `@babel/plugin-transform-for-of` |  | `@babel/core` |
-| low | `@babel/plugin-transform-function-name` |  | `@babel/core` |
-| low | `@babel/plugin-transform-json-strings` |  | `@babel/core` |
-| low | `@babel/plugin-transform-literals` |  | `@babel/core` |
-| low | `@babel/plugin-transform-logical-assignment-operators` |  | `@babel/core` |
-| low | `@babel/plugin-transform-member-expression-literals` |  | `@babel/core` |
-| low | `@babel/plugin-transform-modules-amd` |  | `@babel/core`, `@babel/helper-module-transforms` |
-| low | `@babel/plugin-transform-modules-commonjs` |  | `@babel/core`, `@babel/helper-module-transforms` |
-| low | `@babel/plugin-transform-modules-systemjs` |  | `@babel/core`, `@babel/helper-module-transforms` |
-| low | `@babel/plugin-transform-modules-umd` |  | `@babel/core`, `@babel/helper-module-transforms` |
-| low | `@babel/plugin-transform-named-capturing-groups-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-new-target` |  | `@babel/core` |
-| low | `@babel/plugin-transform-nullish-coalescing-operator` |  | `@babel/core` |
-| low | `@babel/plugin-transform-numeric-separator` |  | `@babel/core` |
-| low | `@babel/plugin-transform-object-rest-spread` |  | `@babel/core`, `@babel/plugin-transform-destructuring`, `@babel/plugin-transform-parameters` |
-| low | `@babel/plugin-transform-object-super` |  | `@babel/core`, `@babel/helper-replace-supers` |
-| low | `@babel/plugin-transform-optional-catch-binding` |  | `@babel/core` |
-| low | `@babel/plugin-transform-optional-chaining` |  | `@babel/core` |
-| low | `@babel/plugin-transform-parameters` |  | `@babel/core` |
-| low | `@babel/plugin-transform-private-methods` |  | `@babel/core`, `@babel/helper-create-class-features-plugin` |
-| low | `@babel/plugin-transform-private-property-in-object` |  | `@babel/core`, `@babel/helper-create-class-features-plugin` |
-| low | `@babel/plugin-transform-property-literals` |  | `@babel/core` |
-| low | `@babel/plugin-transform-regenerator` |  | `@babel/core` |
-| low | `@babel/plugin-transform-regexp-modifiers` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-reserved-words` |  | `@babel/core` |
-| low | `@babel/plugin-transform-runtime` |  | `@babel/core`, `babel-plugin-polyfill-corejs2`, `babel-plugin-polyfill-corejs3`, `babel-plugin-polyfill-regenerator` |
-| low | `@babel/plugin-transform-shorthand-properties` |  | `@babel/core` |
-| low | `@babel/plugin-transform-spread` |  | `@babel/core` |
-| low | `@babel/plugin-transform-sticky-regex` |  | `@babel/core` |
-| low | `@babel/plugin-transform-template-literals` |  | `@babel/core` |
-| low | `@babel/plugin-transform-typeof-symbol` |  | `@babel/core` |
-| low | `@babel/plugin-transform-unicode-escapes` |  | `@babel/core` |
-| low | `@babel/plugin-transform-unicode-property-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-unicode-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/plugin-transform-unicode-sets-regex` |  | `@babel/core`, `@babel/helper-create-regexp-features-plugin` |
-| low | `@babel/preset-env` |  | `@babel/core`, `@babel/plugin-bugfix-firefox-class-in-computed-class-key`, `@babel/plugin-bugfix-safari-class-field-initializer-scope`, `@babel/plugin-bugfix-safari-id-destructuring-collision-in-function-expression`, `@babel/plugin-bugfix-v8-spread-parameters-in-optional-chaining`, `@babel/plugin-bugfix-v8-static-class-fields-redefine-readonly`, `@babel/plugin-proposal-private-property-in-object`, `@babel/plugin-syntax-import-assertions`, `@babel/plugin-syntax-import-attributes`, `@babel/plugin-syntax-unicode-sets-regex`, `@babel/plugin-transform-arrow-functions`, `@babel/plugin-transform-async-generator-functions`, `@babel/plugin-transform-async-to-generator`, `@babel/plugin-transform-block-scoped-functions`, `@babel/plugin-transform-block-scoping`, `@babel/plugin-transform-class-properties`, `@babel/plugin-transform-class-static-block`, `@babel/plugin-transform-classes`, `@babel/plugin-transform-computed-properties`, `@babel/plugin-transform-destructuring`, `@babel/plugin-transform-dotall-regex`, `@babel/plugin-transform-duplicate-keys`, `@babel/plugin-transform-duplicate-named-capturing-groups-regex`, `@babel/plugin-transform-dynamic-import`, `@babel/plugin-transform-exponentiation-operator`, `@babel/plugin-transform-export-namespace-from`, `@babel/plugin-transform-for-of`, `@babel/plugin-transform-function-name`, `@babel/plugin-transform-json-strings`, `@babel/plugin-transform-literals`, `@babel/plugin-transform-logical-assignment-operators`, `@babel/plugin-transform-member-expression-literals`, `@babel/plugin-transform-modules-amd`, `@babel/plugin-transform-modules-commonjs`, `@babel/plugin-transform-modules-systemjs`, `@babel/plugin-transform-modules-umd`, `@babel/plugin-transform-named-capturing-groups-regex`, `@babel/plugin-transform-new-target`, `@babel/plugin-transform-nullish-coalescing-operator`, `@babel/plugin-transform-numeric-separator`, `@babel/plugin-transform-object-rest-spread`, `@babel/plugin-transform-object-super`, `@babel/plugin-transform-optional-catch-binding`, `@babel/plugin-transform-optional-chaining`, `@babel/plugin-transform-parameters`, `@babel/plugin-transform-private-methods`, `@babel/plugin-transform-private-property-in-object`, `@babel/plugin-transform-property-literals`, `@babel/plugin-transform-regenerator`, `@babel/plugin-transform-regexp-modifiers`, `@babel/plugin-transform-reserved-words`, `@babel/plugin-transform-shorthand-properties`, `@babel/plugin-transform-spread`, `@babel/plugin-transform-sticky-regex`, `@babel/plugin-transform-template-literals`, `@babel/plugin-transform-typeof-symbol`, `@babel/plugin-transform-unicode-escapes`, `@babel/plugin-transform-unicode-property-regex`, `@babel/plugin-transform-unicode-regex`, `@babel/plugin-transform-unicode-sets-regex`, `@babel/preset-modules`, `babel-plugin-polyfill-corejs2`, `babel-plugin-polyfill-corejs3`, `babel-plugin-polyfill-regenerator` |
-| low | `@babel/preset-modules` |  | `@babel/core` |
-| low | `babel-plugin-polyfill-corejs2` |  | `@babel/core`, `@babel/helper-define-polyfill-provider` |
-| low | `babel-plugin-polyfill-corejs3` |  | `@babel/core`, `@babel/helper-define-polyfill-provider` |
-| low | `babel-plugin-polyfill-regenerator` |  | `@babel/core`, `@babel/helper-define-polyfill-provider` |
-| low | `esbuild` |  | [GHSA-g7r4-m6w7-qqqr](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr) |
-| low | `istanbul-lib-instrument` |  | `@babel/core` |
-| low | `karma-coverage` |  | `istanbul-lib-instrument` |
+| moderate | `vite` |  | `terser` |
+| moderate | `webpack-dev-server` |  | `sockjs` |
