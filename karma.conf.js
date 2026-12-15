@@ -5,18 +5,18 @@ module.exports = function (config) {
     plugins: [
       require('karma-jasmine'),
       require('karma-chrome-launcher'),
-      require('karma-coverage-istanbul-reporter'),
+      require('karma-coverage'),
       require('@angular-devkit/build-angular/plugins/karma')
     ],
     browsers: [process.env.CHROME_CONTAINER ? 'ContainerChromium' : 'ChromeHeadless'],
     customLaunchers: {
       ContainerChromium: {base: 'ChromeHeadless', flags: ['--no-sandbox', '--disable-dev-shm-usage']}
     },
-    reporters: ['dots', 'coverage-istanbul'],
-    coverageIstanbulReporter: {
+    reporters: ['dots', 'coverage'],
+    coverageReporter: {
       dir: require('path').join(__dirname, 'coverage'),
-      reports: ['text', 'json-summary', 'lcovonly'],
-      fixWebpackSourcePaths: true
+      subdir: '.',
+      reporters: [{type: 'text'}, {type: 'json-summary'}, {type: 'lcovonly'}]
     },
     browserNoActivityTimeout: 60000,
     singleRun: true
